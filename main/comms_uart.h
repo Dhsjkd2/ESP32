@@ -1,0 +1,58 @@
+#ifndef COMMS_UART_H
+#define COMMS_UART_H
+#undef CAMMS_DEBUG
+
+// includes
+#include <stdio.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include "esp_log.h"
+#include "esp_check.h"
+#include "esp_task_wdt.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_err.h"
+#include "driver/uart.h"
+#include "driver/gpio.h"
+#include "pb.h"
+#include "pb_common.h"
+#include "pb_decode.h"
+#include "pb_encode.h"
+#include "camera_data.pb.h"
+
+#define CAMERA_UART_CHANNEL UART_NUM_2
+#define CAMERA_RX GPIO_NUM_21
+#define CAMERA_TX GPIO_NUM_47
+#define CAMERA_BUFFER_SIZE_RX 255 // placeholder
+#define CAMERA_BUFFER_SIZE_TX CAMERA_BUFFER_SIZE_RX
+#define QUEUE_SIZE 5
+
+
+
+
+
+#if defined(FASTMODE)
+    #warning Using 460800 baud rate for the camera, glitches more prone
+    #define BAUD_RATE_CAM 460800
+#else
+    #define BAUD_RATE_CAM 115200
+#endif
+
+//NEED THE PBs!
+extern SemaphoreHandle_t xUartMutex;
+extern CameraData Camera_Data;
+
+esp_err_t camera_comms_init(void); // set the comm pins + config the driver
+// raw functions
+// not to be used directly
+void camera_write(uint8_t* data, int cnt);
+void camera_read(uint8_t* data_buff, size_t size);
+// wrapper camera functions
+
+
+// CRC function
+uint8_t crc8f(uint8_t crc, size_t size, uint8_t* pBuffer);
+
+
+#endif

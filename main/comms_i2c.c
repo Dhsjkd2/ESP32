@@ -1,0 +1,265 @@
+#include "comms_i2c.h"
+
+static i2c_master_dev_handle_t BNO055_handle;
+i2c_master_bus_handle_t master_bus_handle;
+struct _LineData line_sensor_data_raw;
+SemaphoreHandle_t xLineMutex = NULL;
+
+void bno_comms_init(i2c_port_t port){
+    // specialised driver + device settings
+    esp_err_t ret = 0;
+    i2c_master_bus_handle_t bno_bus_handle;
+    
+    i2c_master_bus_config_t i2c_mst_config = {
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .i2c_port = port,
+        .sda_io_num = BNO055_SDA,
+        .scl_io_num = BNO055_SCL,
+        .glitch_ignore_cnt = 7,
+        .intr_priority = 0,
+        .flags.enable_internal_pullup = false,
+    };
+    ret += i2c_new_master_bus(&i2c_mst_config, &bno_bus_handle);
+
+    // since only BNO, add it to the bus
+    i2c_device_config_t bno_config = {
+        .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
+        .scl_speed_hz = CLKFREQ,
+        // this is excessively large, but ensures that the esp32 won't tweak
+        .scl_wait_us = 2400, // <- Ty Matt for this hack
+    };
+    ret += i2c_master_bus_add_device(bno_bus_handle, &bno_config, &BNO055_handle);   
+    if(ret != ESP_OK){
+        ESP_LOGE("BNO_COMMS", "BNO COMMS INIT FAILED");
+        return;
+    }
+    ESP_LOGI("BNO_COMMS", "BNO COMMS INIT SUCCESS");
+}
+
+// a bit more finicky, because you need to return many handles depending on the devices...
+// 2 ways to add devices: 
+// 1) add them from parameters
+// 2) use the get handle() method and add them when we initialise the actual
+void I2C_comms_init(){
+    i2c_master_bus_config_t i2c_mst_config = {
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .i2c_port = MASTER_PORT,
+        .sda_io_num = MASTER_SDA,
+        .scl_io_num = MASTER_SCL,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = false,
+    };
+
+    
+    ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_mst_config, &master_bus_handle));
+
+    // create mutex
+    if(xLineMutex == NULL){
+        xLineMutex = xSemaphoreCreateMutex();
+        xSemaphoreGive(xLineMutex);
+    }
+    
+    // create the FreeRTOS task
+    const char * lineboard_task_name = "LINEBOARD";
+    //xTaskCreate(xLineboardTask, lineboard_task_name, 1024, NULL configMAX_PRIORITIES - 2, NULL);
+}
+
+void init_bno055(struct bno055_t *bno055){
+    u16 swRevId = 0;
+    u8 chipId = 0;
+
+    bno055->bus_read = &bno055_read;
+    bno055->bus_write = &bno055_write;
+    bno055->delay_msec = &bno055_delay_ms;
+    bno055->dev_addr = BNO055_I2C_ADDR1;
+    
+    ESP_LOGI("BNO_HAL", "ATTEMPTING INIT...");
+    
+    s8 result = bno055_init(bno055);
+
+    result += bno055_set_power_mode(BNO055_POWER_MODE_NORMAL);
+    // see page 22 of the datasheet, Section 3.3.1
+    // we don't use NDOF or NDOF_FMC_OFF because it has a habit of snapping to magnetic north which is undesierable
+    // instead we use IMUPLUS (acc + gyro fusion) if there is magnetic interference, otherwise M4G (basically relative mag)
+    result += bno055_set_operation_mode(BNO055_OPERATION_MODE_IMUPLUS);
+    result += bno055_read_sw_rev_id(&swRevId);
+    result += bno055_read_chip_id(&chipId);
+
+    if (result == 0){
+        ESP_LOGI("BNO055_HAL", "BNO055 init OK! SW Rev ID: 0x%X, Chip ID: 0x%X", swRevId, chipId);
+    } else {
+        ESP_LOGE("BNO055_HAL", "BNO055 init error, current status: %d", result);
+    }
+}
+
+s8 bno055_read(u8 addr, u8 reg_addr, u8* reg_data, u8 cnt){
+    
+    // need to get bus handle + device handle
+    i2c_master_bus_handle_t bno055_bus_handle;
+    ESP_ERROR_CHECK(i2c_master_get_bus_handle(BNO055_PORT, &bno055_bus_handle));
+
+    u8 addr_w = addr << 1 | WRITE;
+    u8 addr_r = addr << 1 | READ;
+    // basic commands
+    //ESP_LOGI("BNO055_HAL", "BNO055 READ ATTEMPTING... ADDR: 0x%X, REG_ADDR: 0x%x", addr, reg_addr);
+    i2c_operation_job_t bno055_read_instr[] = {
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_w, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_addr, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_r, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = cnt - 1}},
+        // need to end with a NACK, so split read into two "transactions" / commands
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = (reg_data + cnt - 1), .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_STOP},
+    };
+    
+    esp_err_t ret = i2c_master_execute_defined_operations(BNO055_handle, bno055_read_instr, sizeof(bno055_read_instr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(1000));
+    if(ret != ESP_OK){
+        //ESP_LOGE("BNO055_HAL", "READ UNSUCCESSFUL. BUS RESETING...");
+        ESP_ERROR_CHECK(i2c_master_bus_reset(bno055_bus_handle));
+        return ret; // anything but 0x00 indicates an error
+    }
+    //ESP_LOGI("BNO055_HAL", "READ SUCCESS");
+    return 0; // if no issues, return 0
+}
+
+s8 bno055_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt){
+    // need to get bus handle + device handle
+    //ESP_LOGI("BNO055_HAL", "BNO055 WRITE ATTEMPTING... ADDR: 0x%x, REG_ADDR: 0x%x, REG_DATA: 0x%x", dev_addr, reg_addr, *reg_data);
+    i2c_master_bus_handle_t bno055_bus_handle;
+    ESP_ERROR_CHECK(i2c_master_get_bus_handle(BNO055_PORT, &bno055_bus_handle));
+    
+    u8 dev_addr_w = dev_addr << 1 | WRITE;
+    i2c_operation_job_t bno055_write_instr[] = {
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_w, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_addr, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = reg_data, .total_bytes = cnt}},
+        {.command = I2C_MASTER_CMD_STOP},
+    };
+
+    esp_err_t ret = i2c_master_execute_defined_operations(BNO055_handle, bno055_write_instr, sizeof(bno055_write_instr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(100));
+    if(ret != ESP_OK){
+        ESP_ERROR_CHECK(i2c_master_bus_reset(bno055_bus_handle));
+        //ESP_LOGE("BNO055_HAL", "WRITE UNSUCCESSFUL");
+        return ret;
+    }
+    //ESP_LOGI("BNO055_HAL", "WRITE SUCCESS");
+    return 0;
+}
+
+void bno055_delay_ms(u32 tmsec){
+    vTaskDelay(pdMS_TO_TICKS(tmsec));
+}
+// The following read/write functions are pretty generic, used for the master I2C bus as there *shouldn* be anything specific
+// NOTE: if there are no registers, pass NULL for the reg_addr parameters
+// NOT TO BE USED FOR PICO
+s8 master_write(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size){
+    // write addr | w, register addr, data
+    // add a check if reg_addr is null, and if so, reduce the transaction by one write
+    // assume a 7 bit address without carrying the r/w bit
+    uint8_t dev_addr_w = dev_addr << 1 | WRITE;
+    i2c_operation_job_t write_instr[] = {
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_w, .total_bytes = 1}}, 
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_addr, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = reg_data, .total_bytes = size}},
+        {.command = I2C_MASTER_CMD_STOP},
+    };
+
+    esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, write_instr, sizeof(write_instr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(640));
+    if(ret != ESP_OK){
+        ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
+        ESP_LOGE("MASTER I2C", "MASTER WRITE FAILED");
+    }
+    return ret;
+}
+
+// this is NOT to be used for the RP2040
+s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size){
+    // write addr | w, register addr, data, start, addr | r, read
+    // add a check if reg_addr is null, and if so, reduce the transaction by two writes (during the read and write sections)
+    uint8_t dev_addr_w = dev_addr << 1 | WRITE;
+    uint8_t dev_addr_r = dev_addr << 1 | READ;
+    i2c_operation_job_t read_instr[] = {
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_w, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_addr, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_r, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = size - 1}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = reg_data, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_STOP},
+    };
+
+    esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, read_instr, sizeof(read_instr)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(640));
+    if(ret != ESP_OK){
+        ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
+        ESP_LOGE("MASTER I2C", "MASTER READ FAILED");
+    }
+    return ret;
+}
+
+s8 pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, size_t size){
+    // assume that reg_data includes already encoded data
+    // don't use dev_addr
+    // Issue: We don't know the encoded PB's size at runtime, so we need to figure out a way to do this
+    uint8_t addr_r = (dev_addr << 1 | READ);
+    /*
+    i2c_operation_job_t pico_read[] = {
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_r, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_START}, // not sure if a reapeated start here is valid
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = data_size, .total_bytes = 2}}, // read two bytes, will the the PB len, then maybe set a repeated start condition
+        {.command = I2C_MASTER_CMD_READ, .read = {}},
+        {.command = I2C_MASTER_CMD_STOP},
+    };
+    esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, pico_read, sizeof(pico_read)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(640));
+    if(ret != ESP_OK){
+        ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
+        ESP_LOGE("MASTER I2C - PICO READ", "PICO READ FAILED");
+    }
+    return ret;
+    */
+    return 0;
+}
+s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, u8* data_size, size_t size){
+    // only copying the convention of the bno055 function signature, should really indicate they are pointers with a 'p' before it
+    // the write operation is used to configure settings such as brightness, colour, etc.
+    // esp32 will write config files such as name, etc. into the EEPROM, and the rp2040 *should* have its own tbh in the future to store config for the light sensor stuff, but we can probably store that in flash or smth.
+    // for now, it will be volatile sadly (T-T)
+    esp_err_t ret = 0;
+    return ret;
+}
+
+static void xLineboardTask(void* pParameters){
+    /*
+    // add to twdt
+    esp_task_wdt_add(NULL);
+    // init stuff
+    const char* TAG = "Lineboard"
+    // do one write just to set up the params
+    _LineConfig line_sensor_configuration = {
+        .brightness = 0,
+        .colour = 0,
+        .threshold = 0,
+    };
+    if(!pb_encode()){
+        ESP_LOGE(TAG, "PB decode failed");
+    }
+    ESP_ERROR_CHECK(pico_write());
+    for(;;){
+        // feed watchdog
+        esp_task_wdt_reset();
+        // main task loop
+        
+        // similar to uart, but there is no start and stop byte
+        // packet: [PB len][PB][CRC]
+        pico_read();
+        if(!pb_decode()){
+
+        }
+    }
+    */
+}

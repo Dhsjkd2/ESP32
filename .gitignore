@@ -1,0 +1,9 @@
+build
+.vscode
+sdkconfig
+sdkconfig.old
+*.code-workspace
+CMakeFiles
+CMakeCache.txt
+*.zip
+tools
