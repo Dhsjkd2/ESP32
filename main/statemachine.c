@@ -58,7 +58,7 @@ bool fsm_in_state(state_machine_t* pStateMachine, char* pStateName){
 }
 
 void fsm_to_string(state_machine_t* pStateMachine){
-
+    
 }
 
 void fsm_clear_search_history(state_machine_t* pStateMachine){

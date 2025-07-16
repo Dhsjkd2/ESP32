@@ -1,0 +1,21 @@
+#include "statedefs.h"
+
+// This file contains state definitions for the state machine.
+
+/*
+How to write a state function:
+
+generic state function:
+
+    void state_function_name(state_machine_t* pStateMachine, void* pData){
+        if(pData != NULL){
+            // If state data is actually passed in, use it
+            
+        }
+        // body of the state function
+    }
+
+Notes:
+
+1. Exit function must call the guard function (only for the orbit states and state where there is an "objective")
+*/
