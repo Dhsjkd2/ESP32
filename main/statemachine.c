@@ -21,16 +21,8 @@ void fsm_update(state_machine_t* pStateMachine){
     }
 }
 
-void fsm_reset(state_machine_t* pStateMachine){
-    if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(100))){
-        state_t* pLastState = NULL;
-        if(fifo_get(pStateMachine->stateHistory, pLastState, pStateMachine->stateHistory->tail, sizeof(state_t)) != FIFO_OK){
-            ESP_LOGE("FSM", "Failed to get last state from history");
-            xSemaphoreGive(pStateMachine->semaphore);
-            return;
-        }  // retrieve last state
-        pStateMachine->pCurrentState = *pLastState;
-    }
+void fsm_clear_search_history(state_machine_t* pStateMachine){
+    memset(pStateMachine->stateHistory.pData, 0, pStateMachine->stateHistory.size * sizeof(void*));
 }
 
 void fsm_change_state(state_machine_t* pStateMachine, state_t* pNewState){
@@ -45,6 +37,29 @@ void fsm_change_state(state_machine_t* pStateMachine, state_t* pNewState){
     }
 }
 
+void fsm_reset(state_machine_t* pStateMachine){
+    if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(100))){
+        state_t* pLastState = NULL;
+        if(fifo_get(pStateMachine->stateHistory, pLastState, pStateMachine->stateHistory->tail, sizeof(state_t)) != FIFO_OK){
+            ESP_LOGE("FSM", "Failed to get last state from history");
+            xSemaphoreGive(pStateMachine->semaphore);
+            return;
+        }  // retrieve last state
+        pStateMachine->pCurrentState = *pLastState;
+
+        fsm_change_state(pStateMachine, pLastState); // change to the last state
+
+        // clear the state history
+        fsm_clear_search_history(pStateMachine);
+
+        ESP_LOGI("FSM", "State machine reset to last state: %s", pLastState->name);
+    }else{
+        ESP_LOGE("FSM", "Failed to take semaphore for state reset");
+    }
+}
+
+
+
 char* fsm_get_state(state_machine_t* pStateMachine){
     return pStateMachine->pCurrentState->name;
 }
@@ -58,12 +73,10 @@ bool fsm_in_state(state_machine_t* pStateMachine, char* pStateName){
 }
 
 void fsm_to_string(state_machine_t* pStateMachine){
-    
+
 }
 
-void fsm_clear_search_history(state_machine_t* pStateMachine){
-    memset(pStateMachine->stateHistory.pData, 0, pStateMachine->stateHistory.size * sizeof(void*));
-}
+
 
 void fsm_free(state_machine_t* pStateMachine){
     // probably don't need to free both the name and the full struct seperately, will be done just in case tho
