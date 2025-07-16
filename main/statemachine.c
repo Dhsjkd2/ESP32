@@ -1,6 +1,6 @@
 #include "statemachine.h"
 
-state_machine_t* fsm_init(state_t* pStartingState, state_machine_config_t* pStateMachineConfig){
+state_machine_t* fsm_init(state_t* pStartingState){
     // Note: starting state can be null, and there should be a handler for that in the code in case there is no prefered starting state
     state_machine_t* pStateMachine = calloc(1, sizeof(state_machine_t));
     fifo_config_t stateHistoryConfig = {
@@ -8,16 +8,44 @@ state_machine_t* fsm_init(state_t* pStartingState, state_machine_config_t* pStat
     }
     fifo_init(&stateHistoryConfig, pStateMachine->stateHistory);
     pStateMachine->pCurrentState = pStartingState;
-    pStateMachine->name = (char*) calloc(1, pStateMachineConfig->name_size);
-    strcpy(pStateMachine->name, pStateMachineConfig->name, pStateMachineConfig->name_size); // stcpy is preferred for strings
-    pStateMachine->semaphore = pStateMachineConfig->sem;
+    pStateMachine->semaphore = xSemaphoreCreateMutex();
+    return pStateMachine;
 }
 
 void fsm_update(state_machine_t* pStateMachine){
-
+    if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(100))){
+        pStateMachine->pCurrentState->pUpdate(pStateMachine);
+        xSemaphoreGive(pStateMachine->semaphore);
+    }else{
+        ESP_LOGE("FSM", "Failed to take semaphore for state machine update");
+    }
 }
 
-inline char* fsm_get_state(state_machine_t* pStateMachine){
+void fsm_reset(state_machine_t* pStateMachine){
+    if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(100))){
+        state_t* pLastState = NULL;
+        if(fifo_get(pStateMachine->stateHistory, pLastState, pStateMachine->stateHistory->tail, sizeof(state_t)) != FIFO_OK){
+            ESP_LOGE("FSM", "Failed to get last state from history");
+            xSemaphoreGive(pStateMachine->semaphore);
+            return;
+        }  // retrieve last state
+        pStateMachine->pCurrentState = *pLastState;
+    }
+}
+
+void fsm_change_state(state_machine_t* pStateMachine, state_t* pNewState){
+    if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(100))){
+        fifo_push(&pStateMachine->stateHistory, pStateMachine->pCurrentState); // push the current state to the history
+        pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL); // call the exit function of the current state
+        pStateMachine->pCurrentState = pNewState; // change the current state
+        pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
+        xSemaphoreGive(pStateMachine->semaphore);
+    }else{
+        ESP_LOGE("FSM", "Failed to take semaphore for state change");
+    }
+}
+
+char* fsm_get_state(state_machine_t* pStateMachine){
     return pStateMachine->pCurrentState->name;
 }
 
@@ -30,15 +58,12 @@ void fsm_to_string(state_machine_t* pStateMachine){
 }
 
 void fsm_clear_search_history(state_machine_t* pStateMachine){
-    pStateMachine->stateHistory
+    memset(pStateMachine->stateHistory.pData, 0, pStateMachine->stateHistory.size * sizeof(void*));
 }
 
 void fsm_free(state_machine_t* pStateMachine){
     // probably don't need to free both the name and the full struct seperately, will be done just in case tho
-    free(pStateMachine->name);
+    vSemaphoreDelete(pStateMachine->semaphore);
+    free(pStateMachine->stateHistory.pData);
     free(pStateMachine)
-}
-
-static void xStateMachineTask(void * pParameters){
-    // read sensors, update, execute
 }

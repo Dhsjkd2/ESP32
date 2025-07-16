@@ -7,11 +7,11 @@ uint8_t fifo_init(fifo_config_t* pFifoConfig, fifo_t* pFifo){
     pFifo->pData = calloc(pFifo->size, sizeof(void*));
     return FIFO_OK;
 }
-uint8_t fifo_push(fifo_t* pFifo, void* pLocation, size_t bytes){
+uint8_t fifo_push(fifo_t* pFifo, void* pData, size_t bytes){
     if(fifo_is_full(pFifo)){
         return FIFO_OVERFLOW;
     }
-    pFifo->pData[pFifo->head] = pLocation;
+    pFifo->pData[pFifo->head] = pData;
     pFifo->head = (pFifo->head + 1) % pFifo->size;
     pFifo->current_size++;
     return FIFO_OK;

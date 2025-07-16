@@ -36,7 +36,7 @@
     
     // functions
     uint8_t fifo_init(fifo_config_t* pFifoConfig, fifo_t* pFifo);
-    uint8_t fifo_push(fifo_t* pFifo, void* pLocation, size_t bytes);
+    uint8_t fifo_push(fifo_t* pFifo, void* pData, size_t bytes);
     uint8_t fifo_pop(fifo_t* pFifo, void* pLocation, size_t bytes);
     uint8_t fifo_get(fifo_t* pFifo, void* pLocation, int32_t pos, size_t bytes); // allows you to fetch any value (not really a fifo anymore)
     uint8_t fifo_free(fifo_t* pFifo); // frees all memory used by the Fifo. This also will delete the name and all the data
