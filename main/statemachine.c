@@ -50,7 +50,11 @@ char* fsm_get_state(state_machine_t* pStateMachine){
 }
 
 bool fsm_in_state(state_machine_t* pStateMachine, char* pStateName){
-
+    if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(50))){
+        bool inState = strcmp(pStateMachine->pCurrentState->name, pStateName) == 0 ? true : false;
+        xSemaphoreGive(pStateMachine->semaphore);
+    }
+    return inState;
 }
 
 void fsm_to_string(state_machine_t* pStateMachine){
