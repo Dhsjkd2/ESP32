@@ -40,7 +40,7 @@ void app_main(void)
     //loop
     motors_init();
     int counter = 0;
-    //camera_comms_init();
+    camera_comms_init();
     //uint8_t data[4] = {'A', 'B', 'C', '\n'};
     int increment = 1;
     enable_motors();

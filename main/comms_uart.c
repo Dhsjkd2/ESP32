@@ -72,12 +72,11 @@ static void xCameraTask(void* pParameters){
         uint8_t start_byte = 0;
         esp_task_wdt_reset();
         // packet [start][len][PB][crc][end]
-        int rx_read_bytes = uart_read_bytes(CAMERA_UART_CHANNEL, &start_byte, 1, portMAX_DELAY);
+        int rx_read_bytes = uart_read_bytes(CAMERA_UART_CHANNEL, &start_byte, 1, pdMS_TO_TICKS(500));
         //ESP_LOGI(TAG, "Uart read size: %d. Data: 0x%02x", sizeof(rx_read_bytes), start_byte);
         
-        if(start_byte != 0xAA){ // keep waiting for the start byte
-            ESP_LOGI("CAMERA RX", "Start Byte not detected. Got: %02x", start_byte);
-            ESP_ERROR_CHECK(uart_flush_input(CAMERA_UART_CHANNEL));
+        if(start_byte != 0xaa){ // keep waiting for the start byte
+            ESP_LOGI("CAMERA RX", "Start Byte not detected. Got: 0x%02x", start_byte);
             continue;
         }
         
@@ -91,7 +90,7 @@ static void xCameraTask(void* pParameters){
         camera_read(data, Pb_len);
         // read check sumdMS_TO_TICKS(150)
         uint8_t checksum = 0;
-        uart_read_bytes(CAMERA_UART_CHANNEL, &checksum, 1, portMAX_DELAY);
+        uart_read_bytes(CAMERA_UART_CHANNEL, &checksum, 1, pdMS_TO_TICKS(250));
         uint8_t calculated_checksum = crc8f(0x00, Pb_len, &data[0]);
         // if checksum test passes, then keep data, else disregard 
         if(checksum != calculated_checksum){
@@ -201,13 +200,15 @@ void camera_read(uint8_t* data_buff, size_t size){
     }
     ESP_LOGI("CAMERA COMMS", "Initiating a read...");
     size_t rx_len = 0;
+    /*
     ESP_ERROR_CHECK(uart_get_buffered_data_len(CAMERA_UART_CHANNEL, (size_t*)&rx_len));
     // add check to see if the available buffer is equal to the size of the read
     if(rx_len != size){
         ESP_LOGI("CAMERA_COMMS", "Not enough space in RX buffer. ");
     }
+    */
     // actual read
-    int ret = uart_read_bytes(CAMERA_UART_CHANNEL, (uint8_t*) data_buff, size, 50);
+    int ret = uart_read_bytes(CAMERA_UART_CHANNEL, (uint8_t*) data_buff, size, portMAX_DELAY);
     if(ret != size){
         //ESP_ERROR_CHECK(uart_flush_input(CAMERA_UART_CHANNEL));
         ESP_LOGE("CAMERA COMMS", "Read failed: got %d of %d", ret, size);
