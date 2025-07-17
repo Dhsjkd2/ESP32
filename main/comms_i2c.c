@@ -225,10 +225,11 @@ s8 pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, siz
     return 0;
 }
 s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, u8* data_size, size_t size){
-    // only copying the convention of the bno055 function signature, should really indicate they are pointers with a 'p' before it
-    // the write operation is used to configure settings such as brightness, colour, etc.
-    // esp32 will write config files such as name, etc. into the EEPROM, and the rp2040 *should* have its own tbh in the future to store config for the light sensor stuff, but we can probably store that in flash or smth.
-    // for now, it will be volatile sadly (T-T)
+    /*
+    Packet:
+    W: [Addr][PB_Len][Data]
+    R: [Addr]
+    */
     esp_err_t ret = 0;
     return ret;
 }

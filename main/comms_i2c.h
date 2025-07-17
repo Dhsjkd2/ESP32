@@ -34,8 +34,8 @@ extern SemaphoreHandle_t xLineMutex;
     #define CLKFREQ 100000
 #endif
 // comm pins
-#define BNO055_SDA MASTER_SDA
-#define BNO055_SCL MASTER_SCL
+#define BNO055_SDA GPIO_NUM_1
+#define BNO055_SCL GPIO_NUM_2
 #define MASTER_SDA GPIO_NUM_12
 #define MASTER_SCL GPIO_NUM_13
 #define BNO055_PORT I2C_NUM_0

@@ -73,7 +73,10 @@ bool fsm_in_state(state_machine_t* pStateMachine, char* pStateName){
 }
 
 void fsm_to_string(state_machine_t* pStateMachine){
-
+    // print all past states
+    for(uint8_t i = 0; i < pStateMachine->stateHistory.size; i++){
+        ESP_LOGI("FSM", "");
+    }
 }
 
 

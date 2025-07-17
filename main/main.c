@@ -8,8 +8,7 @@
 #include "comms_i2c.h"
 #include "motor_math.h"
 #include "comms_uart.h"
-#include "statemachine.h"
-#include "statemachine.h"
+//#include "statemachine.h"
 #include "kicker.h"
 // defines
 #ifndef CAMMS_DEBUF
@@ -30,17 +29,18 @@ void app_main(void)
     
     
     // first actually init the comms
-    //bno_comms_init(BNO055_PORT);
-    vTaskDelay(pdMS_TO_TICKS(1500));
+    bno_comms_init(BNO055_PORT);
+    vTaskDelay(pdMS_TO_TICKS(1000));
     
     // then setup the BNO HAL
-    //struct bno055_t config_settings = {0};
-    //init_bno055(&config_settings);
+    struct bno055_t config_settings = {0};
+    init_bno055(&config_settings);
+    vTaskDelay(pdMS_TO_TICKS(1000));
     
     //loop
     motors_init();
     int counter = 0;
-    camera_comms_init();
+    //camera_comms_init();
     //uint8_t data[4] = {'A', 'B', 'C', '\n'};
     int increment = 1;
     enable_motors();
@@ -50,8 +50,8 @@ void app_main(void)
     for(;;)
     {
         // update yaw + print
-        //bno055_convert_float_euler_h_deg(&yaw);
-        //ESP_LOGI("BNO_YAW", "Current yaw: %f", yaw);
+        bno055_convert_float_euler_h_deg(&yaw);
+        ESP_LOGI("BNO_YAW", "Current yaw: %f", yaw);
         //camera_write(&data[0], sizeof(data));
 
         //__asm__ __volatile__("nop");
@@ -63,7 +63,7 @@ void app_main(void)
         }
         counter = counter + increment;
         float current_speeds[4] = {counter, counter, counter, counter};
-        update_speeds(&current_speeds[0]);
+        //update_speeds(&current_speeds[0]);
         //set_pwm_dc();
         
         //ESP_LOGI("MOTORS", "SETTING SPEEDS...");
