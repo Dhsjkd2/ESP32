@@ -17,7 +17,7 @@ void bno_comms_init(i2c_port_t port){
         .scl_io_num = BNO055_SCL,
         .glitch_ignore_cnt = 7,
         .intr_priority = 0,
-        .flags.enable_internal_pullup = false,
+        .flags.enable_internal_pullup = true,
     };
     ret += i2c_new_master_bus(&i2c_mst_config, &bno_bus_handle);
 

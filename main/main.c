@@ -29,13 +29,14 @@ void app_main(void)
     
     
     // first actually init the comms
-    bno_comms_init(BNO055_PORT);
     vTaskDelay(pdMS_TO_TICKS(1000));
+    bno_comms_init(BNO055_PORT);
+        
     
     // then setup the BNO HAL
+    vTaskDelay(pdMS_TO_TICKS(25));
     struct bno055_t config_settings = {0};
     init_bno055(&config_settings);
-    vTaskDelay(pdMS_TO_TICKS(1000));
     
     //loop
     motors_init();

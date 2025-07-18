@@ -63,6 +63,30 @@ static void basic_rx_test(void* pParameters){
     free(data);
 }
 
+void camera_read(uint8_t* data_buff, size_t size){
+    // size is optional... Preferably use it tho.
+    // before we read, need to check the size of the RX buffer
+    if(!uart_is_driver_installed(CAMERA_UART_CHANNEL)){
+        ESP_LOGE("CAMERA COMMS", "Warning: UART driver for uart number %d is not installed", CAMERA_UART_CHANNEL);
+        return;
+    }
+    ESP_LOGI("CAMERA COMMS", "Initiating a read...");
+    size_t rx_len = 0;
+    /*
+    ESP_ERROR_CHECK(uart_get_buffered_data_len(CAMERA_UART_CHANNEL, (size_t*)&rx_len));
+    // add check to see if the available buffer is equal to the size of the read
+    if(rx_len != size){
+        ESP_LOGI("CAMERA_COMMS", "Not enough space in RX buffer. ");
+    }
+    */
+    // actual read
+    int ret = uart_read_bytes(CAMERA_UART_CHANNEL, (uint8_t*) data_buff, size, portMAX_DELAY);
+    if(ret != size){
+        //ESP_ERROR_CHECK(uart_flush_input(CAMERA_UART_CHANNEL));
+        ESP_LOGE("CAMERA COMMS", "Read failed: got %d of %d", ret, size);
+    }   
+}
+
 static void xCameraTask(void* pParameters){
     static const char *TAG = "CameraRXTask"; // task name
     esp_task_wdt_add(NULL); // add the current task to the twdt
@@ -70,13 +94,12 @@ static void xCameraTask(void* pParameters){
     
     for(;;){
         uint8_t start_byte = 0;
-        esp_task_wdt_reset();
         // packet [start][len][PB][crc][end]
         int rx_read_bytes = uart_read_bytes(CAMERA_UART_CHANNEL, &start_byte, 1, pdMS_TO_TICKS(500));
         //ESP_LOGI(TAG, "Uart read size: %d. Data: 0x%02x", sizeof(rx_read_bytes), start_byte);
         
-        if(start_byte != 0xaa){ // keep waiting for the start byte
-            ESP_LOGI("CAMERA RX", "Start Byte not detected. Got: 0x%02x", start_byte);
+        if(start_byte != 0xAA){ // keep waiting for the start byte
+            ESP_LOGI(TAG, "Start Byte not detected. Got: 0x%02x", start_byte);
             continue;
         }
         
@@ -84,11 +107,14 @@ static void xCameraTask(void* pParameters){
         uint8_t pb_len_buff[2];
         
         uart_read_bytes(CAMERA_UART_CHANNEL, &pb_len_buff[0], 2, pdMS_TO_TICKS(150));
-        size_t Pb_len = pb_len_buff[0] | (pb_len_buff[1] << 8);
+        /*
+        According to the python test script, the PB test data has a length of 23, and across 2 bytes results in \x17\x00. 0x17 is 23 in binary, hence the 2nd byte of data should be shifted by 8 forward and ored with the first byte
+        */
+        size_t Pb_len = pb_len_buff[1] | (pb_len_buff[0] << 8);
         // read the PB data into an array
         uint8_t data[Pb_len];
         camera_read(data, Pb_len);
-        // read check sumdMS_TO_TICKS(150)
+        // read checksum
         uint8_t checksum = 0;
         uart_read_bytes(CAMERA_UART_CHANNEL, &checksum, 1, pdMS_TO_TICKS(250));
         uint8_t calculated_checksum = crc8f(0x00, Pb_len, &data[0]);
@@ -110,7 +136,7 @@ static void xCameraTask(void* pParameters){
             }
             #if defined(CAMMS_DEBUG)
                 ESP_LOGE(TAG, "Decoded data: PB len: %d, Ball found: %s", Pb_len, Camera_Data.found == true ? "True" : "False");
-                ESP_LOG_BUFFER_HEXDUMP(TAG, *dest, Pb_len, ESP_LOG_INFO);
+                ESP_LOG_BUFFER_HEXDUMP(TAG, dest, Pb_len, ESP_LOG_INFO);
                 
             #endif
             xSemaphoreGive(xUartMutex); // return the mutex
@@ -162,7 +188,7 @@ esp_err_t camera_comms_init(void){
     }
     const char * camera_routine_name = "CAMERA_RX";
     const char * camera_tx = "CAMERA_TX";
-    xTaskCreate(xCameraTask, camera_routine_name, 5124, NULL, configMAX_PRIORITIES - 1, NULL);
+    xTaskCreate(xCameraTask, camera_routine_name, 1281, NULL, configMAX_PRIORITIES - 1, NULL);
     //xTaskCreate(basic_rx_test, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 1, NULL);
     //xTaskCreate(basic_tx_test, camera_tx, 4096, NULL, configMAX_PRIORITIES - 2, NULL);
     return ret;
@@ -190,29 +216,6 @@ void camera_write(uint8_t* data, int cnt){
         // need to figure out how to clear the TX buffer
         ESP_LOGE("CAMERA COMMS", "Write failed...");
     }
-}
-void camera_read(uint8_t* data_buff, size_t size){
-    // size is optional... Preferably use it tho.
-    // before we read, need to check the size of the RX buffer
-    if(!uart_is_driver_installed(CAMERA_UART_CHANNEL)){
-        ESP_LOGE("CAMERA COMMS", "Warning: UART driver for uart number %d is not installed", CAMERA_UART_CHANNEL);
-        return;
-    }
-    ESP_LOGI("CAMERA COMMS", "Initiating a read...");
-    size_t rx_len = 0;
-    /*
-    ESP_ERROR_CHECK(uart_get_buffered_data_len(CAMERA_UART_CHANNEL, (size_t*)&rx_len));
-    // add check to see if the available buffer is equal to the size of the read
-    if(rx_len != size){
-        ESP_LOGI("CAMERA_COMMS", "Not enough space in RX buffer. ");
-    }
-    */
-    // actual read
-    int ret = uart_read_bytes(CAMERA_UART_CHANNEL, (uint8_t*) data_buff, size, portMAX_DELAY);
-    if(ret != size){
-        //ESP_ERROR_CHECK(uart_flush_input(CAMERA_UART_CHANNEL));
-        ESP_LOGE("CAMERA COMMS", "Read failed: got %d of %d", ret, size);
-    }   
 }
 
 uint8_t crc8f(uint8_t crc, size_t size, uint8_t* pBuffer){

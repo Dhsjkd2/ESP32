@@ -38,8 +38,8 @@ extern SemaphoreHandle_t xLineMutex;
 #define BNO055_SCL GPIO_NUM_2
 #define MASTER_SDA GPIO_NUM_12
 #define MASTER_SCL GPIO_NUM_13
-#define BNO055_PORT I2C_NUM_0
-#define MASTER_PORT I2C_NUM_1
+#define BNO055_PORT I2C_NUM_1
+#define MASTER_PORT I2C_NUM_0
 #define EMPTY_BYTE 0xFF //Note this is not entirely true, as when the flash is wiped, the value signifying an empty byte is 0xFF, but I should zero the memory when using it
 #define WRITE 0
 #define READ 1
