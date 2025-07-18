@@ -16,8 +16,8 @@
     #define KICKERB 41
 
     // Quick macros
-    #define KICKF do{gpio_set_level(KICKERF, 1);} while(0);
-    #define KICKB do{gpio_set_level(KICKERB, 1);} while(0);
+    #define KICKF do{gpio_set_level(KICKERF, 1);vTaskDelay(4400); gpio_set_level(KICKERF, 0); kicker_status_updated(false)} while(can_be_kicked);
+    #define KICKB do{gpio_set_level(KICKERB, 1);vTaskDelay(4400); gpio_set_level(KICKERB, 0); kicker_status_updated(false)} while(can_be_kicked);
 
     void init_kicker(void);
     // mutators
