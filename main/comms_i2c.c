@@ -1,9 +1,11 @@
 #include "comms_i2c.h"
 
 static i2c_master_dev_handle_t BNO055_handle;
+static i2c_master_dev_handle_t RP2040_handle;
 i2c_master_bus_handle_t master_bus_handle;
 struct _LineData line_sensor_data_raw;
 SemaphoreHandle_t xLineMutex = NULL;
+
 
 void bno_comms_init(i2c_port_t port){
     // specialised driver + device settings
@@ -36,6 +38,7 @@ void bno_comms_init(i2c_port_t port){
     ESP_LOGI("BNO_COMMS", "BNO COMMS INIT SUCCESS");
 }
 
+
 // a bit more finicky, because you need to return many handles depending on the devices...
 // 2 ways to add devices: 
 // 1) add them from parameters
@@ -53,6 +56,13 @@ void I2C_comms_init(){
     
     ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_mst_config, &master_bus_handle));
 
+    i2c_device_config_t pico_config_handle = {
+        .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
+        .scl_speed_hz = CLKFREQ,
+        .scl_wait_us = 100
+    };
+    
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(master_bus_handle, &pico_config_handle, &RP2040_handle));
     // create mutex
     if(xLineMutex == NULL){
         xLineMutex = xSemaphoreCreateMutex();
@@ -224,7 +234,7 @@ s8 pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, siz
     */
     return 0;
 }
-s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, u8* data_size, size_t size){
+s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, size_t size){
     /*
     Packet:
     W: [Addr][PB_Len][Data]
@@ -235,21 +245,24 @@ s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, u
 }
 
 static void xLineboardTask(void* pParameters){
-    /*
+    
     // add to twdt
     esp_task_wdt_add(NULL);
     // init stuff
-    const char* TAG = "Lineboard"
+    const char* TAG = "Lineboard";
     // do one write just to set up the params
-    _LineConfig line_sensor_configuration = {
+    LineConfig line_sensor_configuration = {
         .brightness = 0,
         .colour = 0,
         .threshold = 0,
     };
-    if(!pb_encode()){
-        ESP_LOGE(TAG, "PB decode failed");
+    uint8_t config_buf[128];
+    pb_ostream_t output_stream = pb_ostream_from_buffer(config_buf, sizeof(config_buf));
+    const pb_msgdesc_t* fields = LineConfig_fields;
+    if(!pb_encode(&output_stream, fields, &line_sensor_configuration)){
+        ESP_LOGE(TAG, "PB encode failed: %s\n", PB_GET_ERROR(&output_stream));
     }
-    ESP_ERROR_CHECK(pico_write());
+    ESP_ERROR_CHECK(pico_write(&RP2040_handle, PICO_ADDR, &config_buf[0], sizeof(config_buf)));
     for(;;){
         // feed watchdog
         esp_task_wdt_reset();
@@ -257,10 +270,10 @@ static void xLineboardTask(void* pParameters){
         
         // similar to uart, but there is no start and stop byte
         // packet: [PB len][PB][CRC]
-        pico_read();
-        if(!pb_decode()){
-
-        }
+        //pico_read();
+        //pb_istream_t intput_data_stream = pb_istream_from_buffer();
+        //const pb_msgdesc_t *data_fields;
+        //if(!pb_decode()){}
     }
-    */
+    
 }

@@ -8,7 +8,7 @@
 #include "comms_i2c.h"
 #include "motor_math.h"
 #include "comms_uart.h"
-//#include "statemachine.h"
+#include "statemachine.h"
 #include "kicker.h"
 // defines
 #ifndef CAMMS_DEBUF
@@ -21,6 +21,7 @@
 // function declarations
 inline void enable_motors(void);
 inline void disable_motors(void);
+
 
 void app_main(void)
 {
@@ -41,7 +42,7 @@ void app_main(void)
     //loop
     motors_init();
     int counter = 0;
-    //camera_comms_init();
+    camera_comms_init();
     //uint8_t data[4] = {'A', 'B', 'C', '\n'};
     int increment = 1;
     enable_motors();

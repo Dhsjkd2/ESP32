@@ -38,12 +38,12 @@ extern SemaphoreHandle_t xLineMutex;
 #define BNO055_SCL GPIO_NUM_2
 #define MASTER_SDA GPIO_NUM_12
 #define MASTER_SCL GPIO_NUM_13
-#define BNO055_PORT I2C_NUM_1
-#define MASTER_PORT I2C_NUM_0
+#define BNO055_PORT I2C_NUM_0
+#define MASTER_PORT I2C_NUM_1
 #define EMPTY_BYTE 0xFF //Note this is not entirely true, as when the flash is wiped, the value signifying an empty byte is 0xFF, but I should zero the memory when using it
 #define WRITE 0
 #define READ 1
-#define PICO_ADDR 0x00 // placeholder
+#define PICO_ADDR 0x2D // placeholder
 // handle
 
 
@@ -57,7 +57,7 @@ s8 master_write(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u
 s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size);
 void bno055_delay_ms(u32 tmsec);
 s8 pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, size_t size);
-s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, u8* data_size, size_t size);
+s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, size_t size);
 
 
 #endif

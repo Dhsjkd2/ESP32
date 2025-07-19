@@ -1,6 +1,7 @@
 #include "comms_uart.h"
 
 SemaphoreHandle_t xUartMutex = NULL;
+SemaphoreHandle_t xCameraTaskMain = NULL;
 CameraData Camera_Data = CameraData_init_zero;
 
 static const uint8_t CRC_Table[] = {
@@ -92,12 +93,13 @@ static void xCameraTask(void* pParameters){
     esp_task_wdt_add(NULL); // add the current task to the twdt
     ESP_LOGI(TAG, "Starting camera recieve routine");
     
+    
     for(;;){
-        uint8_t start_byte = 0;
         // packet [start][len][PB][crc][end]
+        uint8_t start_byte = 0;
         int rx_read_bytes = uart_read_bytes(CAMERA_UART_CHANNEL, &start_byte, 1, pdMS_TO_TICKS(500));
         //ESP_LOGI(TAG, "Uart read size: %d. Data: 0x%02x", sizeof(rx_read_bytes), start_byte);
-        
+        esp_task_wdt_reset();
         if(start_byte != 0xAA){ // keep waiting for the start byte
             ESP_LOGI(TAG, "Start Byte not detected. Got: 0x%02x", start_byte);
             continue;
@@ -113,7 +115,7 @@ static void xCameraTask(void* pParameters){
         size_t Pb_len = pb_len_buff[1] | (pb_len_buff[0] << 8);
         // read the PB data into an array
         uint8_t data[Pb_len];
-        camera_read(data, Pb_len);
+        uart_read_bytes(CAMERA_UART_CHANNEL, &data, Pb_len, pdMS_TO_TICKS(50));
         // read checksum
         uint8_t checksum = 0;
         uart_read_bytes(CAMERA_UART_CHANNEL, &checksum, 1, pdMS_TO_TICKS(250));
@@ -121,6 +123,7 @@ static void xCameraTask(void* pParameters){
         // if checksum test passes, then keep data, else disregard 
         if(checksum != calculated_checksum){
             ESP_LOGE(TAG, "Checksum test failed. Recieved checksum: 0x%02x. Calculated checksum: 0x%02x", checksum, calculated_checksum);
+            uart_flush_input(CAMERA_UART_CHANNEL);
             continue;
         }
         // (ONLY IF PASS ABOVE) pb decode
@@ -141,7 +144,7 @@ static void xCameraTask(void* pParameters){
             #endif
             xSemaphoreGive(xUartMutex); // return the mutex
         }
-        esp_task_wdt_reset(); // need to "feed" the watchdog to not trigger a reset
+        // need to "feed" the watchdog to not trigger a reset
         
     }
 }
@@ -182,13 +185,16 @@ esp_err_t camera_comms_init(void){
     // create mutex
     if(xUartMutex == NULL){
         xUartMutex = xSemaphoreCreateMutex();
+        xCameraTaskMain = xSemaphoreCreateBinary();
 
         // release the mutex until the task takes
+        xSemaphoreGive(xCameraTaskMain);
+        xSemaphoreTake(xCameraTaskMain, portMAX_DELAY);
         xSemaphoreGive(xUartMutex);
     }
     const char * camera_routine_name = "CAMERA_RX";
     const char * camera_tx = "CAMERA_TX";
-    xTaskCreate(xCameraTask, camera_routine_name, 1281, NULL, configMAX_PRIORITIES - 1, NULL);
+    xTaskCreate(xCameraTask, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 1, NULL);
     //xTaskCreate(basic_rx_test, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 1, NULL);
     //xTaskCreate(basic_tx_test, camera_tx, 4096, NULL, configMAX_PRIORITIES - 2, NULL);
     return ret;
