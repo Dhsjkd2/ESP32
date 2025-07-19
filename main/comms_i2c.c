@@ -211,18 +211,17 @@ s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8
     return ret;
 }
 
-s8 pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, size_t size){
+s8 pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, u8* checksum){
     // assume that reg_data includes already encoded data
-    // don't use dev_addr
-    // Issue: We don't know the encoded PB's size at runtime, so we need to figure out a way to do this
     uint8_t addr_r = (dev_addr << 1 | READ);
-    /*
+    uint8_t pb_size = 0;
+    // [PB Len][Data][CRC]
     i2c_operation_job_t pico_read[] = {
         {.command = I2C_MASTER_CMD_START},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_r, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_START}, // not sure if a reapeated start here is valid
-        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = data_size, .total_bytes = 2}}, // read two bytes, will the the PB len, then maybe set a repeated start condition
-        {.command = I2C_MASTER_CMD_READ, .read = {}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = &pb_size, .total_bytes = 1}}, // read one byte will be the length
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = (size_t) pb_size}}, // read the PB data
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = checksum, .total_bytes = 1}}, // read the CRC
         {.command = I2C_MASTER_CMD_STOP},
     };
     esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, pico_read, sizeof(pico_read)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(640));
@@ -230,22 +229,19 @@ s8 pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, siz
         ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
         ESP_LOGE("MASTER I2C - PICO READ", "PICO READ FAILED");
     }
-    return ret;
-    */
-    return 0;
+    return pb_size;
 }
 s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, size_t size){
     /*
     Packet:
-    W: [Addr][PB_Len][Data]
-    R: [Addr]
+    W: [Addr][PB_Len][Data][CRC]
     */
     esp_err_t ret = 0;
     return ret;
 }
 
 static void xLineboardTask(void* pParameters){
-    
+    /*
     // add to twdt
     esp_task_wdt_add(NULL);
     // init stuff
@@ -256,24 +252,37 @@ static void xLineboardTask(void* pParameters){
         .colour = 0,
         .threshold = 0,
     };
-    uint8_t config_buf[128];
+    uint8_t config_buf[PICO_PACKET_SIZE_MAX];
     pb_ostream_t output_stream = pb_ostream_from_buffer(config_buf, sizeof(config_buf));
     const pb_msgdesc_t* fields = LineConfig_fields;
     if(!pb_encode(&output_stream, fields, &line_sensor_configuration)){
         ESP_LOGE(TAG, "PB encode failed: %s\n", PB_GET_ERROR(&output_stream));
     }
-    ESP_ERROR_CHECK(pico_write(&RP2040_handle, PICO_ADDR, &config_buf[0], sizeof(config_buf)));
+    uint8_t data_buf[PICO_PACKET_SIZE_MAX];
+    size_t read_bytes = pico_write(&RP2040_handle, PICO_ADDR, &config_buf[0], sizeof(config_buf));
+    uint8_t checksum = 0;
     for(;;){
         // feed watchdog
         esp_task_wdt_reset();
         // main task loop
-        
         // similar to uart, but there is no start and stop byte
         // packet: [PB len][PB][CRC]
-        //pico_read();
-        //pb_istream_t intput_data_stream = pb_istream_from_buffer();
-        //const pb_msgdesc_t *data_fields;
-        //if(!pb_decode()){}
+        pico_read(&RP2040_handle, PICO_ADDR, &data_buf[0], &checksum);
+        pb_istream_t intput_data_stream = pb_istream_from_buffer();
+        const pb_msgdesc_t *data_fields;
+        if(xSemaphoreTake(xLineMutex, pdMS_TO_TICKS(250))){
+            if(!pb_decode(&input_data_stream, data_fields, &line_sensor_data_raw)){
+                ESP_LOGE("I2C task", "Failed to decode data");
+                continue;
+            }
+            xSemaphoreGive(xLineMutex);
+            // Check crc
+            if(checksum != crc8f(0x00, ));
+        }else{
+            ESP_LOGE("I2C task", "Failed to acquire semaphore, cannot decode data");
+        }
+        
     }
+    */
     
 }

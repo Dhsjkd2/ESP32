@@ -150,18 +150,6 @@ void motors_init(){
     mtr_rst.pull_down_en = 0;
     mtr_rst.pull_up_en = 0;
     gpio_config(&mtr_rst);
-    
-    // setup SMA timer
-    /*
-    gptimer_config_t SMA_timer_config = {
-        .clk_src = GPTIMER_CLK_SRC_DEFAULT,
-        .direction = GPTIMER_COUNT_UP,
-        .resolution_hz = GPTIMER_RESOLUTION, // set this so each tick is exactly 1ms
-    };
-    ESP_ERROR_CHECK(gptimer_new_timer(&SMA_timer_config, &SMA_timer));
-    ESP_ERROR_CHECK(gptimer_enable(SMA_timer)); // remember to enable the timer!!
-    ESP_ERROR_CHECK(gptimer_start(SMA_timer)); // but did you remember to start the timer???
-    */
 }
 
 void move_polar(int16_t direction, float pwr, int16_t* yaw){
@@ -196,7 +184,6 @@ void move_polar(int16_t direction, float pwr, int16_t* yaw){
 }
 void move_vector(int8_t x, int8_t y, int16_t* yaw){
     float speeds_buf[4];
-    // 0.7071 is basically sin(45)
     // simple P controller for the yaw
     // need to adjust the constant
     speeds_buf[0] = x * -cosf(55) + y * sinf(55) + *yaw * 0.7;
@@ -209,32 +196,7 @@ void move_vector(int8_t x, int8_t y, int16_t* yaw){
     set_pwm_dc();
 }
 void control(float* speedsBuffer, size_t size){
-    // need to set up a timer for the motor algorithm too
-    // set timer to 1000Hz resolution because time for one tick = 1/resolution in seconds
-    // therefore, set each tick to be in msec
-    // need to debug this function though, may have many an issue with the time calculation
-    static uint64_t tmsec_old;
-    uint64_t tmsec = 0;
-    static int iter;
-    if(iter != 0){
-        gptimer_get_raw_count(SMA_timer, &tmsec); // need to add a macro to convert ticks to MSEC in the case it is changed
-    }
-    tmsec = GPTIMER_TICKS_TO_MS(tmsec); // spicyyyy 
-    for(int i = 0; i < SPEED_SIZE; i++){
-        
-    }
-    // updated the old time for next function call
-    tmsec_old = tmsec;
-    // reset the timer count to 0
-    ESP_ERROR_CHECK(gptimer_set_raw_count(SMA_timer, 0));
-    // increment iter
-    iter++;
-    // clamp the values using the scaling function
-    float scale = 1 / fabsf(max_in_arr(speedsBuffer, sizeof(speedsBuffer)));
-    // loop to apply this for all values in speedsBuffer
-    for(int i = 0; i < size; i++){
-        *(speedsBuffer + i) *= scale;
-    }
+
 }
 
 void update_speeds(float* pMtrSpeeds){

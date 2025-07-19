@@ -11,7 +11,7 @@
 #include "statemachine.h"
 #include "kicker.h"
 // defines
-#ifndef CAMMS_DEBUF
+#ifndef CAMMS_DEBUG
     #define CAMMS_DEBUG
 #endif
 #define FAST_MODE // for the BNO fast mode (400khz)
