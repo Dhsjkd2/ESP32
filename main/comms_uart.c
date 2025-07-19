@@ -106,15 +106,14 @@ static void xCameraTask(void* pParameters){
         }
         
         // read the size of the packet
-        uint8_t pb_len_buff[2];
+        uint8_t pb_len_buff;
         
-        uart_read_bytes(CAMERA_UART_CHANNEL, &pb_len_buff[0], 2, pdMS_TO_TICKS(150));
+        uart_read_bytes(CAMERA_UART_CHANNEL, &pb_len_buff, 2, pdMS_TO_TICKS(150));
         /*
         According to the python test script, the PB test data has a length of 23, and across 2 bytes results in \x17\x00. 0x17 is 23 in binary, hence the 2nd byte of data should be shifted by 8 forward and ored with the first byte
         */
-        size_t Pb_len = pb_len_buff[1] | (pb_len_buff[0] << 8);
         // read the PB data into an array
-        uint8_t data[Pb_len];
+        uint8_t data[pb_len_buff];
         uart_read_bytes(CAMERA_UART_CHANNEL, &data, Pb_len, pdMS_TO_TICKS(50));
         // read checksum
         uint8_t checksum = 0;
