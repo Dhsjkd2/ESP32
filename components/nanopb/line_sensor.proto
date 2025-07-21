@@ -8,6 +8,8 @@ message LineData {
     // line vector components, MUST BE SIGNED
     int32 linex = 2;
     int32 liney = 3;
+    // actual angle / direction of line
+    float line_dir = 4;
 }
 
 message LineConfig {

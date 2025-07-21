@@ -10,13 +10,17 @@
 #endif
 
 /* Struct definitions */
-/* serialise (encode) the data and then send it to the rp2040 */
+/* NOTE: Unlike UART, we need to find a way to predetermine the packet size to make sure they are uniform
+ Or we could always use the fifo library I made
+ serialise (encode) the data and then send it to the rp2040 */
 typedef struct _LineData {
     /* the return vector can be computed with the OPPOSITE of the line vector */
     uint32_t rawdata;
     /* line vector components, MUST BE SIGNED */
     int32_t linex;
     int32_t liney;
+    /* actual angle / direction of line */
+    float line_dir;
 } LineData;
 
 typedef struct _LineConfig {
@@ -31,15 +35,16 @@ extern "C" {
 #endif
 
 /* Initializer values for message structs */
-#define LineData_init_default                    {0, 0, 0}
+#define LineData_init_default                    {0, 0, 0, 0}
 #define LineConfig_init_default                  {0, 0, 0}
-#define LineData_init_zero                       {0, 0, 0}
+#define LineData_init_zero                       {0, 0, 0, 0}
 #define LineConfig_init_zero                     {0, 0, 0}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define LineData_rawdata_tag                     1
 #define LineData_linex_tag                       2
 #define LineData_liney_tag                       3
+#define LineData_line_dir_tag                    4
 #define LineConfig_brightness_tag                1
 #define LineConfig_colour_tag                    2
 #define LineConfig_threshold_tag                 3
@@ -48,7 +53,8 @@ extern "C" {
 #define LineData_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   rawdata,           1) \
 X(a, STATIC,   SINGULAR, INT32,    linex,             2) \
-X(a, STATIC,   SINGULAR, INT32,    liney,             3)
+X(a, STATIC,   SINGULAR, INT32,    liney,             3) \
+X(a, STATIC,   SINGULAR, FLOAT,    line_dir,          4)
 #define LineData_CALLBACK NULL
 #define LineData_DEFAULT NULL
 
@@ -69,7 +75,7 @@ extern const pb_msgdesc_t LineConfig_msg;
 /* Maximum encoded size of messages (where known) */
 #define LINE_SENSOR_PB_H_MAX_SIZE                LineData_size
 #define LineConfig_size                          23
-#define LineData_size                            28
+#define LineData_size                            33
 
 #ifdef __cplusplus
 } /* extern "C" */

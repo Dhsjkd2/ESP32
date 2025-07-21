@@ -28,9 +28,15 @@ void fsm_clear_search_history(state_machine_t* pStateMachine){
 void fsm_change_state(state_machine_t* pStateMachine, state_t* pNewState){
     if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(100))){
         fifo_push(&pStateMachine->stateHistory, pStateMachine->pCurrentState, sizeof(state_t*)); // push the current state to the history
-        pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL); // call the exit function of the current state
-        pStateMachine->pCurrentState = pNewState; // change the current state
-        pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
+        if(pStateMachine->pCurrentState->pStateGuardFunction == NULL){
+            // Not all states have a guard function. If it doesn't exist, do this
+            pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL); // call the exit function of the current state
+            pStateMachine->pCurrentState = pNewState; // change the current state
+            pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
+        }else{
+            pStateMachine->pCurrentState->pStateGuardFunction(pStateMachine, NULL);
+            
+        }
         xSemaphoreGive(pStateMachine->semaphore);
     }else{
         ESP_LOGE("FSM", "Failed to take semaphore for state change");
