@@ -106,7 +106,7 @@ static void xCameraTask(void* pParameters){
         //ESP_LOGI(TAG, "Uart read size: %d. Data: 0x%02x", rx_read_bytes, start_byte);
         
         if(start_byte != 0xAA){ // keep waiting for the start byte
-            ESP_LOGI(TAG, "Start Byte not detected. Got: 0x%02x", start_byte);
+            //ESP_LOGI(TAG, "Start Byte not detected. Got: 0x%02x", start_byte);
             continue;
         }
         

@@ -9,6 +9,7 @@
 #include "driver/i2c_master.h"
 #include "driver/i2c_types.h"
 #include "bno055.h"
+#include "stusb4710.h"
 #include "esp_log.h"
 #include "esp_check.h"
 #include "freertos/FreeRTOS.h"
@@ -57,7 +58,7 @@ s8 bno055_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
 s8 master_write(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size);
 s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size);
 void bno055_delay_ms(u32 tmsec);
-s8 pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, u8* checksum);
+uint8_t* pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, u8* checksum);
 s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, size_t size);
 
 
