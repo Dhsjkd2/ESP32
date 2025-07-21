@@ -34,8 +34,14 @@ void fsm_change_state(state_machine_t* pStateMachine, state_t* pNewState){
             pStateMachine->pCurrentState = pNewState; // change the current state
             pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
         }else{
-            pStateMachine->pCurrentState->pStateGuardFunction(pStateMachine, NULL);
-            
+            if(pStateMachine->pCurrentState->pStateGuardFunction(pStateMachine, NULL)){
+                // allow change to next state
+                pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL); // call the exit function of the current state
+                pStateMachine->pCurrentState = pNewState; // change the current state
+                pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
+            }else{
+                ESP_LOGE("FSM", "Unable to change state. Rejected by guard function");
+            }
         }
         xSemaphoreGive(pStateMachine->semaphore);
     }else{
