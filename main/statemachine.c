@@ -30,9 +30,15 @@ void fsm_change_state(state_machine_t* pStateMachine, state_t* pNewState){
         fifo_push(&pStateMachine->stateHistory, pStateMachine->pCurrentState, sizeof(state_t*)); // push the current state to the history
         if(pStateMachine->pCurrentState->pStateGuardFunction == NULL){
             // Not all states have a guard function. If it doesn't exist, do this
-            pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL); // call the exit function of the current state
-            pStateMachine->pCurrentState = pNewState; // change the current state
-            pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
+            if(pStateMachine->pCurrentState->pStateExitFunction == NULL){
+                // Some states don't need an exit function as they don't have a preferred next state
+                pStateMachine->pCurrentState = pNewState; // change the current state
+                pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL);
+            }else{
+                pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL); // call the exit function of the current state
+                pStateMachine->pCurrentState = pNewState; // change the current state
+                pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
+            }
         }else{
             if(pStateMachine->pCurrentState->pStateGuardFunction(pStateMachine, NULL)){
                 // allow change to next state

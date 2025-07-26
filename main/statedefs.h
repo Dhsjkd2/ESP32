@@ -47,6 +47,8 @@ extern state_t neutral_state; // paused state
 extern state_t idle; // return to center
 
 // Attack
+void state_attack_orbit_enter();
+void state_attack_orbit_update();
 extern state_t move_to_ball;
 extern state_t move_to_goal;
 extern state_t avoid_enemy_goal;
