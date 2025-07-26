@@ -2,6 +2,7 @@
 #define STATEDEFS_H
 
 #include <inttypes.h>
+#include "statemachine.h"
 #include "kicker.h"
 // one struct to store all the robot data
 typedef struct {
@@ -21,10 +22,32 @@ typedef struct {
     int32_t line_vec[2];
     // localisation
     int32_t self_pos[2];
-
-
+    // kicker stuff
+    bool can_kick_f;
+    bool can_kick_b;
+    // gyro
+    float yaw;
+    // bluetooth
+    // experimental for now
+    bool other_detected;
 } current_data_robot_t;
 
+extern current_data;
 // actual state defs
+
+// neutral
+state_t neutral_state;
+state_t idle; // return to center
+
+// Attack
+state_t move_to_ball;
+state_t move_to_goal;
+state_t score_goal;
+state_t hide_ball;
+
+// Defend
+state_t trace_ball;
+state_t kick_ball_away;
+state_t push_enemy_away;
 
 #endif

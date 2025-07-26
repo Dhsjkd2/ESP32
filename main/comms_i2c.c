@@ -2,17 +2,22 @@
 
 static i2c_master_dev_handle_t BNO055_handle;
 static i2c_master_dev_handle_t RP2040_handle;
+static i2c_master_dev_handle_t STUSB_handle;
 i2c_master_bus_handle_t master_bus_handle;
 LineData line_sensor_data_raw;
 SemaphoreHandle_t xLineMutex = NULL;
 
-static stusb_init(){
-    // PDO_1 can only supply 5V (easy for us)
-    // set PDO_NUMB to only 1
-    i2c_job_operation_t set_custom_pdo[] = {
-
-    }
-    
+static void stusb_init(uint8_t pdo_reg_addr){
+    uint8_t stusb_addr_w = STUSB_ADDR_2 << 1 | WRITE;
+    i2c_operation_job_t stusb_config_pdos[] = {
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &stusb_addr_w, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &pdo_reg_addr, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &PDO_25W[0], .total_bytes = 3}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &PDO_25W[3], .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_STOP},
+    };
+    ESP_ERROR_CHECK(i2c_master_execute_defined_operations(STUSB_handle, stusb_config_pdos, sizeof(stusb_config_pdos)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(150)));
 }
 
 void bno_comms_init(i2c_port_t port){
@@ -46,42 +51,64 @@ void bno_comms_init(i2c_port_t port){
     ESP_LOGI("BNO_COMMS", "BNO COMMS INIT SUCCESS");
 }
 
-
 // a bit more finicky, because you need to return many handles depending on the devices...
 // 2 ways to add devices: 
 // 1) add them from parameters
 // 2) use the get handle() method and add them when we initialise the actual
 void I2C_comms_init(){
+    esp_err_t ret = 0;
     i2c_master_bus_config_t i2c_mst_config = {
         .clk_source = I2C_CLK_SRC_DEFAULT,
         .i2c_port = MASTER_PORT,
         .sda_io_num = MASTER_SDA,
         .scl_io_num = MASTER_SCL,
         .glitch_ignore_cnt = 7,
-        .flags.enable_internal_pullup = false,
+        .flags.enable_internal_pullup = true,
     };
 
-    
-    ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_mst_config, &master_bus_handle));
+    ret += i2c_new_master_bus(&i2c_mst_config, &master_bus_handle);
 
-    i2c_device_config_t pico_config_handle = {
+    i2c_device_config_t stusb_config = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
-        .scl_speed_hz = CLKFREQ,
+        .scl_speed_hz = 400000,
         .scl_wait_us = 100
     };
-    
-    ESP_ERROR_CHECK(i2c_master_bus_add_device(master_bus_handle, &pico_config_handle, &RP2040_handle));
+    ret += i2c_master_bus_add_device(master_bus_handle, &stusb_config, &STUSB_handle);
+    // write to the STUSB and configure it
+    stusb_init(STUSB_DPM_SRC_PDO1_0);
+    stusb_init(STUSB_DPM_SRC_PDO2_0);
+    stusb_init(STUSB_DPM_SRC_PDO3_0);
+    stusb_init(STUSB_DPM_SRC_PDO4_0);
+    stusb_init(STUSB_DPM_SRC_PDO5_0);
+
+    // re-init master bus by swapping pins
+    ESP_ERROR_CHECK(i2c_del_master_bus(master_bus_handle));
+    i2c_mst_config.sda_io_num = MASTER_SCL;
+    i2c_mst_config.scl_io_num = MASTER_SDA;
+    ret += i2c_new_master_bus(&i2c_mst_config, &master_bus_handle);
+
     // create mutex
     if(xLineMutex == NULL){
         xLineMutex = xSemaphoreCreateMutex();
         xSemaphoreGive(xLineMutex);
     }
+
+    // re-init the bus for the rp2040
+    i2c_device_config_t devices_config_handle = {
+        .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
+        .scl_speed_hz = 400000,
+        .scl_wait_us = 100
+    };
+    ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
     
     // create the FreeRTOS task
     const char * lineboard_task_name = "LINEBOARD";
     //xTaskCreate(xLineboardTask, lineboard_task_name, 1024, NULL configMAX_PRIORITIES - 2, NULL);
-
-    // initialise STUSB4710
+    if(ret != ESP_OK){
+        ESP_LOGE("I2C Master", "Comms init failed");
+    }else{
+        ESP_LOGI("I2C Master", "Comms init success!");
+    }
 }
 
 void init_bno055(struct bno055_t *bno055){
@@ -209,7 +236,7 @@ s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8
         {.command = I2C_MASTER_CMD_START},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_r, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = size - 1}},
-        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = reg_data, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = (reg_data + size - 1), .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP},
     };
 
@@ -221,13 +248,24 @@ s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8
     return ret;
 }
 
-uint8_t* pico_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8* reg_data, u8* checksum){
+s8 pico_read(u8 dev_addr, u8* reg_data, size_t size){
     uint8_t addr_r = PICO_ADDR << 1 | READ;
-    uint8_t pb_size;
-    uint8_t* data_buff;
-    
+    i2c_operation_job_t pico_read[] = {
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_r, .total_bytes = 1}},
+        {.command = I2C_MASTER_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = size - 1}},
+        {.command = I2C_MASTER_READ, .read = {.ack_value = I2C_NACK_VAL, .data = (reg_data + size - 1), .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_STOP},
+    };
+    esp_err_t ret = i2c_master_execute_defined_operations(RP2040_handle, pico_read, sizeof(pico_read)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
+    if(ret != ESP_OK){
+        ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
+        ESP_LOGE("Pico Read", "Read failed... Reseting bus");
+    }
+    return ret;
 }
-s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, size_t size){
+
+s8 pico_write(u8 pico_addr, u8* reg_data, size_t size){
     /*
     Packet:
     W: [Addr][PB_Len][Data][CRC]
@@ -238,13 +276,19 @@ s8 pico_write(i2c_master_dev_handle_t* dev_handle, u8 pico_addr, u8* reg_data, s
         {.command = I2C_MASTER_CMD_START},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_w, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = reg_data, .total_bytes = size}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &checksum, .total_bytes = 1}}
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &checksum, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_STOP},
     };
-    esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, pico_write, sizeof(pico_write)/sizeof(i2c_operation_job_t));
+    esp_err_t ret = i2c_master_execute_defined_operations(RP2040_handle, pico_write, sizeof(pico_write)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
+    if(ret != ESP_OK){
+        ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
+        ESP_LOGE("Pico Read", "Read failed... Reseting bus");
+    }
     return ret;
 }
 
 static void xLineboardTask(void* pParameters){
+    /*
     const char* TAG = "Lineboard";
     esp_task_wdt_add(NULL);
     LineConfig line_sensor_configuration = {
@@ -266,7 +310,7 @@ static void xLineboardTask(void* pParameters){
         checksum = 0;
         // packet: [PB len][PB][CRC]
         pb_data = pico_read(&RP2040_handle, PICO_ADDR, pb_data, &checksum);
-        pb_istream_t intput_data_stream = pb_istream_from_buffer(pb_data, malloc_usable);
+        pb_istream_t input_data_stream = pb_istream_from_buffer(pb_data, PICO_PACKET_SIZE_MAX);
         const pb_msgdesc_t *data_fields;
         if(xSemaphoreTake(xLineMutex, pdMS_TO_TICKS(250))){
             if(!pb_decode(&input_data_stream, data_fields, &line_sensor_data_raw)){
@@ -275,11 +319,12 @@ static void xLineboardTask(void* pParameters){
             }
             xSemaphoreGive(xLineMutex);
             // Check crc
-            if(checksum != crc8f(0x00, ));
+            //if(checksum != crc8f(0x00, )){}
         }else{
             ESP_LOGE("I2C task", "Failed to acquire semaphore, cannot decode data");
         }
         
     }
     free(pb_data);
+    */
 }

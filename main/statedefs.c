@@ -1,5 +1,6 @@
 #include "statedefs.h"
 
+current_data_robot_t current_data;
 // This file contains state definitions for the state machine.
 
 /*
@@ -19,3 +20,5 @@ Notes:
 
 1. Exit function must call the guard function (only for the orbit states and state where there is an "objective")
 */
+
+// neutral

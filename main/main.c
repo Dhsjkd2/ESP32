@@ -27,7 +27,7 @@ void app_main(void)
 {
     // setup
     float yaw = 0.0f;
-    
+    I2C_comms_init();
     
     // first actually init the comms
     vTaskDelay(pdMS_TO_TICKS(1000));
@@ -43,7 +43,8 @@ void app_main(void)
     motors_init();
     int counter = 0;
     camera_comms_init();
-    //uint8_t data[4] = {'A', 'B', 'C', '\n'};
+    //uint8_t data[4] = {'A', 'B', 'C', 'D'};
+    uint8_t recv_data;
     int increment = 1;
     enable_motors();
     init_kicker();
@@ -51,10 +52,10 @@ void app_main(void)
     // create tasks
     for(;;)
     {
+        recv_data = 0;
         // update yaw + print
         bno055_convert_float_euler_h_deg(&yaw);
         ESP_LOGI("BNO_YAW", "Current yaw: %f", yaw);
-        //camera_write(&data[0], sizeof(data));
 
         //__asm__ __volatile__("nop");
         if(counter == 0){

@@ -43,7 +43,7 @@
 #define DRIBBLER_DELAY_MS
 #define ARM_TIME 500
 //useful macros
-#define PW_TO_DC(X) ((1/DRIBBLER_TARGET_FREQ) * X) 
+#define PW_TO_DC(X) ((1/DRIBBLER_TARGET_FREQ) * X) * 100
 #define CONSTRAIN(x, low, high) ((x < low) ? low: (x > high) ? high: x)
 #define SMOOTHSTEP(t) (t * t * (3.0f - 2.0f * t)) // t is the time constant, must be invoked like SMOOTHSTEP(CONSTRAIN(x, 0, 1))
 // lower bound inclusive, upperbound exclusive (needed for infamously good motor maths formula :3)

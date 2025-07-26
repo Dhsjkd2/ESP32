@@ -39,31 +39,6 @@ static const uint8_t CRC_Table[] = {
     0xF7,0x60,0x4E,0xD9,0x12,0x85,0xAB,0x3C
 };
 
-static void basic_tx_test(void *arg)
-{
-    static const char *TX_TASK_TAG = "TX_TASK";
-    esp_log_level_set(TX_TASK_TAG, ESP_LOG_INFO);
-    uint8_t data[] = {'A', 'B', 'C'};
-    while (1) {
-        camera_write(&data[0], 3);
-        vTaskDelay(2000 / portTICK_PERIOD_MS);
-    }
-}
-
-static void basic_rx_test(void* pParameters){
-    static const char *RX_TASK_TAG = "RX_TASK";
-    uint8_t* data = (uint8_t*) malloc(CAMERA_BUFFER_SIZE_RX + 1);
-    while (1) {
-        const int rxBytes = uart_read_bytes(CAMERA_UART_CHANNEL, data, CAMERA_BUFFER_SIZE_RX, 1000 / portTICK_PERIOD_MS);
-        if (rxBytes > 0) {
-            data[rxBytes] = 0;
-            ESP_LOGI(RX_TASK_TAG, "Read %d bytes: '%s'", rxBytes, data);
-            ESP_LOG_BUFFER_HEXDUMP(RX_TASK_TAG, data, rxBytes, ESP_LOG_INFO);
-        }
-    }
-    free(data);
-}
-
 void camera_read(uint8_t* data_buff, size_t size){
     // size is optional... Preferably use it tho.
     // before we read, need to check the size of the RX buffer
