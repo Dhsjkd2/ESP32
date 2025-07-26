@@ -17,7 +17,7 @@ static void stusb_init(uint8_t pdo_reg_addr){
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &PDO_25W[3], .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP},
     };
-    ESP_ERROR_CHECK(i2c_master_execute_defined_operations(STUSB_handle, stusb_config_pdos, sizeof(stusb_config_pdos)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(150)));
+    i2c_master_execute_defined_operations(STUSB_handle, stusb_config_pdos, sizeof(stusb_config_pdos)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(150));
 }
 
 void bno_comms_init(i2c_port_t port){

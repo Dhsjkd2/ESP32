@@ -4,6 +4,7 @@
 #include <inttypes.h>
 #include "statemachine.h"
 #include "kicker.h"
+#include "freertos/FreeRTOS"
 // one struct to store all the robot data
 typedef struct {
     // ball stuff (in degrees and mm)
@@ -32,22 +33,33 @@ typedef struct {
     bool other_detected;
 } current_data_robot_t;
 
-extern current_data;
+
+// state safety stuff
+extern current_data_robot_t current_robot;
+extern SemaphoreHandle_t robot_data_sem;
+#define MAX_ROBOT_SEM_TIMEOUT_MS 100
+#define RD_LOCK if(xSemaphoreTake(robot_data_sem, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
+#define RD_UNLOCK xSemaphoreGive(robot_data_sem);}else{ESP_LOGE("FSM", "Failed to acquire robot data semaphore");}
 // actual state defs
 
 // neutral
-state_t neutral_state;
-state_t idle; // return to center
+extern state_t neutral_state; // paused state
+extern state_t idle; // return to center
 
 // Attack
-state_t move_to_ball;
-state_t move_to_goal;
-state_t score_goal;
-state_t hide_ball;
+extern state_t move_to_ball;
+extern state_t move_to_goal;
+extern state_t avoid_enemy_goal;
+extern state_t avoid_enemy;
+extern state_t score_goal;
+extern state_t hide_ball;
+extern state_t trace_lines;
 
 // Defend
-state_t trace_ball;
-state_t kick_ball_away;
-state_t push_enemy_away;
+extern state_t trace_ball;
+extern state_t kick_ball_away;
+extern state_t push_enemy_away;
+extern state_t move_to_goal;
+
 
 #endif

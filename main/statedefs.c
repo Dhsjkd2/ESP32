@@ -1,6 +1,6 @@
 #include "statedefs.h"
 
-current_data_robot_t current_data;
+current_data_robot_t current_robot;
 // This file contains state definitions for the state machine.
 
 /*
