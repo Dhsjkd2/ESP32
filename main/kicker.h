@@ -23,5 +23,6 @@
     // mutators
     bool can_be_kicked(void);
     void kicker_status_updated(bool status);
+    void start_kicker_timer(void);
 
 #endif

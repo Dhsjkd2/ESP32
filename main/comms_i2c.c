@@ -7,17 +7,20 @@ i2c_master_bus_handle_t master_bus_handle;
 LineData line_sensor_data_raw;
 SemaphoreHandle_t xLineMutex = NULL;
 
-static void stusb_init(uint8_t pdo_reg_addr){
-    uint8_t stusb_addr_w = STUSB_ADDR_2 << 1 | WRITE;
+static void stusb_init(uint8_t pdo_reg_addr, uint8_t* pdo_data){
+    uint8_t stusb_addr_w = STUSB_ADDR_1 << 1 | WRITE;
     i2c_operation_job_t stusb_config_pdos[] = {
         {.command = I2C_MASTER_CMD_START},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &stusb_addr_w, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &pdo_reg_addr, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &PDO_25W[0], .total_bytes = 3}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &PDO_25W[3], .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = pdo_data, .total_bytes = 3}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = (pdo_data + 3), .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP},
     };
-    i2c_master_execute_defined_operations(STUSB_handle, stusb_config_pdos, sizeof(stusb_config_pdos)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(150));
+    esp_err_t pdo_problem = i2c_master_execute_defined_operations(STUSB_handle, stusb_config_pdos, sizeof(stusb_config_pdos)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
+    if (pdo_problem != ESP_OK){
+        ESP_LOGE("PDO INIT", "Error: %s", esp_err_to_name(pdo_problem));
+    }
 }
 
 void bno_comms_init(i2c_port_t port){
@@ -41,7 +44,7 @@ void bno_comms_init(i2c_port_t port){
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
         .scl_speed_hz = CLKFREQ,
         // this is excessively large, but ensures that the esp32 won't tweak
-        .scl_wait_us = 2400, // <- Ty Matt for this hack
+        .scl_wait_us = 30000, // <- Ty Matt for this hack
     };
     ret += i2c_master_bus_add_device(bno_bus_handle, &bno_config, &BNO055_handle);   
     if(ret != ESP_OK){
@@ -57,6 +60,7 @@ void bno_comms_init(i2c_port_t port){
 // 2) use the get handle() method and add them when we initialise the actual
 void I2C_comms_init(){
     esp_err_t ret = 0;
+    
     i2c_master_bus_config_t i2c_mst_config = {
         .clk_source = I2C_CLK_SRC_DEFAULT,
         .i2c_port = MASTER_PORT,
@@ -67,37 +71,33 @@ void I2C_comms_init(){
     };
 
     ret += i2c_new_master_bus(&i2c_mst_config, &master_bus_handle);
-
+    
     i2c_device_config_t stusb_config = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
         .scl_speed_hz = 400000,
-        .scl_wait_us = 100
+        .scl_wait_us = 750
     };
-    ret += i2c_master_bus_add_device(master_bus_handle, &stusb_config, &STUSB_handle);
+    esp_err_t stusb_state = i2c_master_bus_add_device(master_bus_handle, &stusb_config, &STUSB_handle);
     // write to the STUSB and configure it
-    stusb_init(STUSB_DPM_SRC_PDO1_0);
-    stusb_init(STUSB_DPM_SRC_PDO2_0);
-    stusb_init(STUSB_DPM_SRC_PDO3_0);
-    stusb_init(STUSB_DPM_SRC_PDO4_0);
-    stusb_init(STUSB_DPM_SRC_PDO5_0);
-
-    // re-init master bus by swapping pins
-    ESP_ERROR_CHECK(i2c_del_master_bus(master_bus_handle));
-    i2c_mst_config.sda_io_num = MASTER_SCL;
-    i2c_mst_config.scl_io_num = MASTER_SDA;
-    ret += i2c_new_master_bus(&i2c_mst_config, &master_bus_handle);
-
+    vTaskDelay(pdMS_TO_TICKS(10));
+    if(stusb_state == ESP_OK){
+        stusb_init(STUSB_DPM_SRC_PDO1_0, &PDO_15W[0]); // set first to 15W (5V/3A)
+        stusb_init(STUSB_DPM_SRC_PDO2_0, &PDO_15W[0]);
+        stusb_init(STUSB_DPM_SRC_PDO3_0, &PDO_15W[0]);
+        stusb_init(STUSB_DPM_SRC_PDO4_0, &PDO_15W[0]);
+        stusb_init(STUSB_DPM_SRC_PDO5_0, &PDO_15W[0]);
+    }
+    
     // create mutex
     if(xLineMutex == NULL){
         xLineMutex = xSemaphoreCreateMutex();
         xSemaphoreGive(xLineMutex);
     }
 
-    // re-init the bus for the rp2040
     i2c_device_config_t devices_config_handle = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
         .scl_speed_hz = 400000,
-        .scl_wait_us = 100
+        .scl_wait_us = 750
     };
     ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
     
@@ -186,7 +186,7 @@ s8 bno055_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt){
         {.command = I2C_MASTER_CMD_STOP},
     };
 
-    esp_err_t ret = i2c_master_execute_defined_operations(BNO055_handle, bno055_write_instr, sizeof(bno055_write_instr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(100));
+    esp_err_t ret = i2c_master_execute_defined_operations(BNO055_handle, bno055_write_instr, sizeof(bno055_write_instr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(1000));
     if(ret != ESP_OK){
         ESP_ERROR_CHECK(i2c_master_bus_reset(bno055_bus_handle));
         //ESP_LOGE("BNO055_HAL", "WRITE UNSUCCESSFUL");
@@ -248,13 +248,14 @@ s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8
     return ret;
 }
 
-s8 pico_read(u8 dev_addr, u8* reg_data, size_t size){
+s8 pico_read(u8* reg_data, u8* checksum, size_t size){
     uint8_t addr_r = PICO_ADDR << 1 | READ;
-    i2c_operation_job_t pico_read[] = {
+    if(size > 0){
+        i2c_operation_job_t pico_read[] = {
         {.command = I2C_MASTER_CMD_START},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_r, .total_bytes = 1}},
-        {.command = I2C_MASTER_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = size - 1}},
-        {.command = I2C_MASTER_READ, .read = {.ack_value = I2C_NACK_VAL, .data = (reg_data + size - 1), .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = size}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = checksum, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP},
     };
     esp_err_t ret = i2c_master_execute_defined_operations(RP2040_handle, pico_read, sizeof(pico_read)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
@@ -263,9 +264,13 @@ s8 pico_read(u8 dev_addr, u8* reg_data, size_t size){
         ESP_LOGE("Pico Read", "Read failed... Reseting bus");
     }
     return ret;
+    }else{
+        ESP_LOGE("PICO READ", "Read must at least be one byte");
+    }
+    return 0;
 }
 
-s8 pico_write(u8 pico_addr, u8* reg_data, size_t size){
+s8 pico_write(u8* reg_data, size_t size){
     /*
     Packet:
     W: [Addr][PB_Len][Data][CRC]
@@ -274,15 +279,15 @@ s8 pico_write(u8 pico_addr, u8* reg_data, size_t size){
     uint8_t addr_w = PICO_ADDR << 1 | WRITE;
     i2c_operation_job_t pico_write[] = {
         {.command = I2C_MASTER_CMD_START},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_w, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_w, .total_bytes = 1}}, 
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = reg_data, .total_bytes = size}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &checksum, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &checksum, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP},
     };
     esp_err_t ret = i2c_master_execute_defined_operations(RP2040_handle, pico_write, sizeof(pico_write)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
     if(ret != ESP_OK){
         ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
-        ESP_LOGE("Pico Read", "Read failed... Reseting bus");
+        ESP_LOGE("Pico Write", "Write failed... Reseting bus");
     }
     return ret;
 }

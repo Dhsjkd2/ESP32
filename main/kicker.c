@@ -30,7 +30,6 @@ void init_kicker(void){
     // configured the GPIOs
     // now can use a macro to kick
     can_kick = false;
-    xTimerStart(kicker_timer, 0);
 }
 
 
@@ -40,4 +39,8 @@ bool can_be_kicked(void){
 
 void kicker_status_updated(bool status){
     can_kick = status;
+}
+
+void start_kicker_timer(void){
+    xTimerStart(kicker_timer, 0);
 }

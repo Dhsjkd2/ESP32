@@ -32,6 +32,7 @@
     
     // USB PD stuff
     extern const uint8_t PDO_25W[4];
+    extern const uint8_t PDO_15W[4];
 
     
 

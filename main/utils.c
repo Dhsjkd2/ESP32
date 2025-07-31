@@ -11,9 +11,24 @@ float max_in_arr(float* pX, size_t size){
     }
     return max;
 }
-
-void orbit(void* pConstants){
-    // implement!
-    // should honestly have a return value, but whatever ig
-    // purely mathematical, so inlining should be okay
+/*
+Left is - angle
+Right is + angle
+180 wraps around to negative angles
+*/
+float orbit(int ball_dir, int radius, int ball_dist){
+    float move_dir;
+    float theta;
+    if(abs(ball_dir) < 15){ // move straight to it if it is in the fron
+        move_dir = ball_dir * 1.5;
+    }else if(abs(ball_dir > 170)){ // move straight to ball if it is behind
+        move_dir = ball_dir;
+    }else if(ball_dir < radius){
+        theta = 90 + (radius - ball_dist) * 90 / radius;
+        move_dir = ball_dir + (ball_dir > 0 ? theta : -theta);
+    }else{
+        theta = asin(radius / ball_dist);
+        move_dir = ball_dir + (ball_dir > 0 ? theta : -theta);
+    }
+    return move_dir;
 }

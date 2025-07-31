@@ -177,7 +177,7 @@ void motors_init(){
         xSemaphoreGive(xUpdateSpeedsSem);
     }
     // create the update motor task so motors can be set async
-    xTaskCreate(xMotorsTask, "Motors update", 36, NULL, configMAX_PRIORITIES-3, NULL);
+    //xTaskCreate(xMotorsTask, "Motors update", 36, NULL, configMAX_PRIORITIES-3, NULL);
 }
 
 void move_polar(int16_t direction, float pwr, int16_t* yaw){
@@ -282,17 +282,14 @@ void dribbler_init(void){
     ESP_ERROR_CHECK(mcpwm_timer_enable(dribbler_timer));
     ESP_ERROR_CHECK(mcpwm_timer_start_stop(dribbler_timer, MCPWM_TIMER_START_NO_STOP));
 
-    // To-Do:
-    // Arming command:
-    // so here is the deal - ESP32servo actually uses LEDC, which is kinda wierd, so we are gonna make our own "servo.h" library :3
-    // according to "research", the cheap ESCs should be a BLHeli knock-off, meaning the sequence should be:
-    // [INSERT RESEARCH HERE]
     
-    vTaskDelay(pdMS_TO_TICKS(50)); // need a small delay after sending arming sequence
+    vTaskDelay(pdMS_TO_TICKS(50)); // need a small delay before sending arming sequence
     // arming sequence
-    set_speed(0.9);
-    vTaskDelay(pdMS_TO_TICKS(4000));
+    // Send lowest throttle signal, then send max throttle signal, then don't send any signal (no throttle)
+    set_speed(1);
+    vTaskDelay(pdMS_TO_TICKS(500));
     set_speed(2);
-
+    vTaskDelay(pdMS_TO_TICKS(500));
+    set_speed(0);
 }
 

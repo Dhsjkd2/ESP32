@@ -14,7 +14,7 @@
 #ifndef CAMMS_DEBUG
     #define CAMMS_DEBUG
 #endif
-#define FAST_MODE // for the BNO fast mode (400khz)
+//#define FAST_MODE // for the BNO fast mode (400khz)
 
 // static + const variables
 
@@ -22,6 +22,24 @@
 inline void enable_motors(void);
 inline void disable_motors(void);
 
+static void main_task(void* pParameters){
+    // init bno055
+    float yaw = 0.0f;
+    bno_comms_init(BNO055_PORT);
+    struct bno055_t config_settings = {0};
+    init_bno055(&config_settings);
+
+    motors_init();
+    // create camera task
+    camera_comms_init();
+    // create main I2C bus task
+    I2C_comms_init();
+    // init dribbler
+    dribbler_init();
+    for(;;){
+
+    }
+}
 
 void app_main(void)
 {
@@ -43,16 +61,16 @@ void app_main(void)
     motors_init();
     int counter = 0;
     camera_comms_init();
-    //uint8_t data[4] = {'A', 'B', 'C', 'D'};
-    uint8_t recv_data;
+    uint8_t data[4] = {'A', 'B', 'C', 'D'};
+    uint8_t recv_data[4] = {0, 0, 0, 0};
+    uint8_t checksum;
     int increment = 1;
     enable_motors();
-    init_kicker();
 
     // create tasks
     for(;;)
     {
-        recv_data = 0;
+        memset(&recv_data[0], 0, 4);
         // update yaw + print
         bno055_convert_float_euler_h_deg(&yaw);
         ESP_LOGI("BNO_YAW", "Current yaw: %f", yaw);
@@ -71,11 +89,13 @@ void app_main(void)
         
         //ESP_LOGI("MOTORS", "SETTING SPEEDS...");
         counter = counter + increment;
-
+        pico_write(&data[0], sizeof(data)/sizeof(uint8_t));
+        pico_read(&recv_data[0], &checksum, 3);
+        ESP_LOG_BUFFER_HEX_LEVEL("I2C PICO RX", recv_data, 4, ESP_LOG_INFO);
         
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
-    
+    //xTaskCreate();
 }
 
 inline void enable_motors(void){

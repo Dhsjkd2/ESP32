@@ -40,27 +40,52 @@ extern SemaphoreHandle_t robot_data_sem;
 #define MAX_ROBOT_SEM_TIMEOUT_MS 100
 #define RD_LOCK if(xSemaphoreTake(robot_data_sem, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
 #define RD_UNLOCK xSemaphoreGive(robot_data_sem);}else{ESP_LOGE("FSM", "Failed to acquire robot data semaphore");}
+TimerHandle_t robot_timer;
 // actual state defs
 
 // neutral
-extern state_t neutral_state; // paused state
-extern state_t idle; // return to center
+void state_neutral_return_to_mid_enter();
+void state_neutral_return_to_mid_update();
+extern state_t neutral_state; // return to center
 
-// Attack
+void state_neutral_do_nothing();
+extern state_t idle; // do nothing
+
+/* Attack */
 void state_attack_orbit_enter();
 void state_attack_orbit_update();
 extern state_t move_to_ball;
+
+void state_attack_move_to_goal_update();
 extern state_t move_to_goal;
-extern state_t avoid_enemy_goal;
+
+void state_attack_strafe_enter();
+void state_attack_strafe_update();
 extern state_t avoid_enemy;
+
 extern state_t score_goal;
+
+void state_attack_ballhide_enter();
+void state_attack_ballhide_update();
 extern state_t hide_ball;
+
+void state_attack_trace_lines_enter();
+void state_attack_trace_lines_update();
 extern state_t trace_lines;
 
-// Defend
+/* Defend */
+void state_defence_trace_ball_update();
 extern state_t trace_ball;
+
+void state_defence_push_ball_update();
 extern state_t kick_ball_away;
+
+void state_defence_push_enter();
+void state_defence_push_update();
+void state_defence_push_exit();
 extern state_t push_enemy_away;
+
+void state_defence_move_goal_update();
 extern state_t move_to_goal;
 
 

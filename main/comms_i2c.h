@@ -58,8 +58,8 @@ s8 bno055_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
 s8 master_write(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size);
 s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size);
 void bno055_delay_ms(u32 tmsec);
-s8 pico_read(u8 dev_addr, u8* reg_data, size_t size);
-s8 pico_write(u8 pico_addr, u8* reg_data, size_t size);
+s8 pico_read(u8* reg_data, u8* checksum, size_t size);
+s8 pico_write(u8* reg_data, size_t size);
 
 
 #endif

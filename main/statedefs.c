@@ -1,6 +1,10 @@
 #include "statedefs.h"
 
-current_data_robot_t current_robot;
+current_data_robot_t current_robot = {0};
+
+#ifdef KICKER_ENABLED
+    init_kicker();
+#endif
 // This file contains state definitions for the state machine.
 
 /*
