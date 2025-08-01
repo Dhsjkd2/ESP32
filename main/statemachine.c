@@ -1,5 +1,7 @@
 #include "statemachine.h"
 
+const char* FSM_TAG = "FSM";
+
 state_machine_t* fsm_init(state_t* pStartingState){
     // Note: starting state can be null, and there should be a handler for that in the code in case there is no prefered starting state
     state_machine_t* pStateMachine = calloc(1, sizeof(state_machine_t));
@@ -17,7 +19,7 @@ void fsm_update(state_machine_t* pStateMachine){
         pStateMachine->pCurrentState->pUpdate(pStateMachine, NULL);
         xSemaphoreGive(pStateMachine->semaphore);
     }else{
-        ESP_LOGE("FSM", "Failed to take semaphore for state machine update");
+        ESP_LOGE(FSM_TAG, "Failed to take semaphore for state machine update");
     }
 }
 
@@ -29,16 +31,9 @@ void fsm_change_state(state_machine_t* pStateMachine, state_t* pNewState){
     if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(100))){
         fifo_push(&pStateMachine->stateHistory, pStateMachine->pCurrentState, sizeof(state_t*)); // push the current state to the history
         if(pStateMachine->pCurrentState->pStateGuardFunction == NULL){
-            // Not all states have a guard function. If it doesn't exist, do this
-            if(pStateMachine->pCurrentState->pStateExitFunction == NULL){
-                // Some states don't need an exit function as they don't have a preferred next state
-                pStateMachine->pCurrentState = pNewState; // change the current state
-                pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL);
-            }else{
-                pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL); // call the exit function of the current state
-                pStateMachine->pCurrentState = pNewState; // change the current state
-                pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
-            }
+            pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL); // call the exit function of the current state
+            pStateMachine->pCurrentState = pNewState; // change the current state
+            pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
         }else{
             if(pStateMachine->pCurrentState->pStateGuardFunction(pStateMachine, NULL)){
                 // allow change to next state
@@ -46,12 +41,12 @@ void fsm_change_state(state_machine_t* pStateMachine, state_t* pNewState){
                 pStateMachine->pCurrentState = pNewState; // change the current state
                 pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL); // call the entry function of the new state
             }else{
-                ESP_LOGE("FSM", "Unable to change state. Rejected by guard function");
+                ESP_LOGE(FSM_TAG, "Unable to change state. Rejected by guard function");
             }
         }
         xSemaphoreGive(pStateMachine->semaphore);
     }else{
-        ESP_LOGE("FSM", "Failed to take semaphore for state change");
+        ESP_LOGE(FSM_TAG, "Failed to take semaphore for state change");
     }
 }
 
@@ -60,7 +55,7 @@ void fsm_reset(state_machine_t* pStateMachine){
     if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(100))){
         state_t* pLastState = NULL;
         if(fifo_get(&(pStateMachine->stateHistory), pLastState, pStateMachine->stateHistory.head, sizeof(state_t)) != FIFO_OK){
-            ESP_LOGE("FSM", "Failed to get first state from history");
+            ESP_LOGE(FSM_TAG, "Failed to get first state from history");
             xSemaphoreGive(pStateMachine->semaphore);
             return;
         }  
@@ -71,9 +66,9 @@ void fsm_reset(state_machine_t* pStateMachine){
         // clear the state history
         fsm_clear_search_history(pStateMachine);
 
-        ESP_LOGI("FSM", "State machine reset to first state: %s", pLastState->name);
+        ESP_LOGI(FSM_TAG, "State machine reset to first state: %s", pLastState->name);
     }else{
-        ESP_LOGE("FSM", "Failed to take semaphore for state reset");
+        ESP_LOGE(FSM_TAG, "Failed to take semaphore for state reset");
     }
 }
 
@@ -81,41 +76,44 @@ void fsm_revert_state(state_machine_t* pStateMachine){
     if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(150))){
         state_t* pLastState = NULL;
         if(fifo_get(&(pStateMachine->stateHistory), pLastState, pStateMachine->stateHistory.head, sizeof(state_t)) != FIFO_OK){
-            ESP_LOGE("FSM", "Failed to get previous state from history");
+            ESP_LOGE(FSM_TAG, "Failed to get previous state from history");
             fsm_reset(pStateMachine);
             return;
         }
         pStateMachine->pCurrentState->pStateExitFunction(pStateMachine, NULL);
         pStateMachine->pCurrentState = pLastState;
         pStateMachine->pCurrentState->pStateEntryFunction(pStateMachine, NULL);
-        ESP_LOGI("FSM", "Reverted FSM to last state: %s", pLastState->name);
+        ESP_LOGI(FSM_TAG, "Reverted FSM to last state: %s", pLastState->name);
     }else{
-        ESP_LOGE("FSM", "Failed to acquire semaphore to revert state");
+        ESP_LOGE(FSM_TAG, "Failed to acquire semaphore to revert state");
     }
 }
 
-char* fsm_get_state(state_machine_t* pStateMachine){
-    return pStateMachine->pCurrentState->name;
+char* fsm_get_state(state_machine_t* pStateMachine){ // need to call free if this is used
+    if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(50))){
+        char* state_name_current = strdup(pStateMachine->pCurrentState->name);
+        xSemaphoreGive(pStateMachine->semaphore);
+        return state_name_current;
+    }else{
+        ESP_LOGE(FSM_TAG, "Cannot acquire state name due to Semaphore");
+    }
+    return NULL;
 }
 
 bool fsm_in_state(state_machine_t* pStateMachine, char* pStateName){
-    // if semaphore cannot be acquired, will return false
-    bool inState = false;
-    if(xSemaphoreTake(pStateMachine->semaphore, pdMS_TO_TICKS(50))){
-        inState = strcmp(pStateMachine->pCurrentState->name, pStateName) == 0 ? true : false;
-        xSemaphoreGive(pStateMachine->semaphore);
-    }else{
-        ESP_LOGE("FSM", "Cannot acruiqre semaphore to check current state");
-    }
-    ESP_LOGI("FSM", "Current state name: %s", pStateMachine->pCurrentState->name);
+    char* current_state_name = fsm_get_state(pStateMachine);
+    bool inState = strcmp(current_state_name, pStateName) == 0;
+    free(current_state_name);
     return inState;
 }
 
 void fsm_to_string(state_machine_t* pStateMachine){
     // print all past states
+    /*
     for(uint8_t i = 0; i < pStateMachine->stateHistory.size; i++){
         ESP_LOGI("FSM", "");
     }
+    */
 }
 
 

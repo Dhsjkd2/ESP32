@@ -10,6 +10,7 @@
 #include "comms_uart.h"
 #include "statemachine.h"
 #include "kicker.h"
+#include "statedefs.h"
 // defines
 #ifndef CAMMS_DEBUG
     #define CAMMS_DEBUG
@@ -17,6 +18,9 @@
 //#define FAST_MODE // for the BNO fast mode (400khz)
 
 // static + const variables
+
+// FreeRTOS
+SemaphoreHandle_t robot_data_semaphore = NULL;
 
 // function declarations
 inline void enable_motors(void);
@@ -36,8 +40,16 @@ static void main_task(void* pParameters){
     I2C_comms_init();
     // init dribbler
     dribbler_init();
-    for(;;){
 
+    // create data semaphore
+    robot_data_semaphore = xSemaphoreCreateBinary();
+    xSemaphoreTake(robot_data_semaphore, portMAX_DELAY); // take the semaphore 
+    for(;;){
+        // copy data from the I2C and camera tasks to the overall robot data structure
+
+        // update the FSM
+
+        // send data to Pi?
     }
 }
 

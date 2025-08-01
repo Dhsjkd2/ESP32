@@ -4,7 +4,7 @@
 #include <inttypes.h>
 #include "statemachine.h"
 #include "kicker.h"
-#include "freertos/FreeRTOS"
+#include "freertos/FreeRTOS.h"
 // one struct to store all the robot data
 typedef struct {
     // ball stuff (in degrees and mm)

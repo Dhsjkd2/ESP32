@@ -177,7 +177,7 @@ void motors_init(){
         xSemaphoreGive(xUpdateSpeedsSem);
     }
     // create the update motor task so motors can be set async
-    //xTaskCreate(xMotorsTask, "Motors update", 36, NULL, configMAX_PRIORITIES-3, NULL);
+    xTaskCreate(xMotorsTask, "Motors update", 36, NULL, configMAX_PRIORITIES-2, NULL);
 }
 
 void move_polar(int16_t direction, float pwr, int16_t* yaw){
