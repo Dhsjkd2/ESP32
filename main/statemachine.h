@@ -16,6 +16,8 @@
 
     typedef struct state_machine_t state_machine_t;
     typedef struct state_t state_t;
+
+    extern const char* FSM_TAG;
     
     
     // sm function signatures

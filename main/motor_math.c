@@ -1,10 +1,10 @@
 #include "motor_math.h"
 
-static float speeds[4]; // NOTE: Stored in order, MOTORA, MOTORB, MOTORC, MOTORD
+float speeds[4] = {0.5f, 0.5f, 0.5f, 0.5f}; // NOTE: Stored in order, MOTORA, MOTORB, MOTORC, MOTORD
 const uint16_t angles[4] = {
     0, 0, 0, 0
 };
-SemaphoreHandle_t xUpdateSpeedsSem = NULL;
+
 mcpwm_timer_handle_t core_motor_timer;
 mcpwm_oper_handle_t core_motor_operator_1;
 mcpwm_oper_handle_t core_motor_operator_2;
@@ -14,6 +14,7 @@ mcpwm_gen_handle_t motorb_generator;
 //Generator pair number 2
 mcpwm_gen_handle_t motorc_generator;
 mcpwm_gen_handle_t motord_generator;
+// comparators
 mcpwm_cmpr_handle_t motora_cmpr;
 mcpwm_cmpr_handle_t motorb_cmpr;
 mcpwm_cmpr_handle_t motorc_cmpr;
@@ -25,27 +26,7 @@ mcpwm_oper_handle_t dribbler_operator;
 mcpwm_cmpr_handle_t dribbler_comparator;
 mcpwm_gen_handle_t dribbler_generator;
 
-void set_pwm_dc(void){
-    // dc to ticks(on) = dc * ticks / 100
-    // but we have 100 ticks meaning ticks(on) is just dc
-    // need to typecast into U32 because it expects it. This means that the DC value loses some "resolution" / accuracy
-    if(xSemaphoreTake(xUpdateSpeedsSem, pdMS_TO_TICKS(50))){
-        //ESP_LOGI("Motors", "Settings Speeds. A");
-        ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motora_cmpr, (uint32_t) ((speeds[0])*PERIOD_TICKS/100)));
-        ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorb_cmpr, (uint32_t) ((speeds[1])*PERIOD_TICKS/100)));
-        ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorc_cmpr, (uint32_t) ((speeds[2])*PERIOD_TICKS/100)));
-        ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motord_cmpr, (uint32_t) ((speeds[3])*PERIOD_TICKS/100)));
-    }else{
-        ESP_LOGE("Motors", "Cannot get speeds buffer mutex, can't change speeds");
-    }
-}
-
-static void xMotorsTask(void* pParameters){
-    // Just a fast task that sets the motor speeds async
-    for(;;){
-        set_pwm_dc();
-    }
-}
+void set_pwm_dc(void);
 
 void motors_init(){
     memset(&speeds, 0, (sizeof(speeds) / sizeof(float)));
@@ -171,16 +152,23 @@ void motors_init(){
     mtr_rst.pull_up_en = 0;
     gpio_config(&mtr_rst);
 
-    // create speed buffer mutex
-    if(xUpdateSpeedsSem == NULL){
-        xUpdateSpeedsSem = xSemaphoreCreateMutex();
-        xSemaphoreGive(xUpdateSpeedsSem);
-    }
-    // create the update motor task so motors can be set async
-    xTaskCreate(xMotorsTask, "Motors update", 36, NULL, configMAX_PRIORITIES-2, NULL);
 }
 
-void move_polar(int16_t direction, float pwr, int16_t* yaw){
+void motors_move(bool ctrl){
+    if(ctrl){
+        // implement
+    }
+    set_pwm_dc();
+}
+
+void set_pwm_dc(void){
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motora_cmpr, (uint32_t) ((speeds[0])*PERIOD_TICKS/100)));
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorb_cmpr, (uint32_t) ((speeds[1])*PERIOD_TICKS/100)));
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorc_cmpr, (uint32_t) ((speeds[2])*PERIOD_TICKS/100)));
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motord_cmpr, (uint32_t) ((speeds[3])*PERIOD_TICKS/100)));
+}
+
+void move_polar(int16_t direction, float pwr, float yaw){
     float speeds_buf[4];
     // implement
     direction %= 360; // make sure 0<=angle<360
@@ -206,31 +194,23 @@ void move_polar(int16_t direction, float pwr, int16_t* yaw){
         speeds_buf[2] = 0.0f;
         speeds_buf[3] = 0.0f;
     }
-    control(&speeds_buf[0], sizeof(speeds_buf)); // SMA
     memcpy(&speeds_buf, &speeds, sizeof(speeds_buf)/sizeof(float));
 }
-void move_vector(int8_t x, int8_t y, int16_t* yaw){
+void move_vector(int8_t x, int8_t y, float yaw){
     float speeds_buf[4];
     // simple P controller for the yaw
     // need to adjust the constant
-    speeds_buf[0] = x * -cosf(55) + y * sinf(55) + *yaw * 0.7;
-    speeds_buf[1] = x * -cosf(55) + y * -sinf(55) + *yaw * 0.7;
-    speeds_buf[2] = x * cosf(55) + y * -sinf(55) + *yaw * 0.7;
-    speeds_buf[3] = x * cosf(55) + y * sinf(55) + *yaw * 0.7;
+    speeds_buf[0] = x * -cosf(55) + y * sinf(55) + yaw * 0.7;
+    speeds_buf[1] = x * -cosf(55) + y * -sinf(55) + yaw * 0.7;
+    speeds_buf[2] = x * cosf(55) + y * -sinf(55) + yaw * 0.7;
+    speeds_buf[3] = x * cosf(55) + y * sinf(55) + yaw * 0.7;
 
-    control(&(speeds_buf[0]), sizeof(speeds_buf));
     memcpy(&speeds_buf, &speeds, sizeof(speeds_buf)/sizeof(float));
 }
 void control(float* speedsBuffer, size_t size){
 
 }
 
-void update_speeds(float* pMtrSpeeds){
-    // assumes speeds is 4 in length
-    for(int i = 0; i < 4; i++){
-        speeds[i] = *(pMtrSpeeds + i);
-    }
-}
 void set_speed(int pw){
     // since most are controlled like a servo, we need to control with pulse width rather than duty cycle.
     // to be used ONLY with the dribbler function, though realistically *could* be used with the motors (to no merit however)

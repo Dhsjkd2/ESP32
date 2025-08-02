@@ -44,8 +44,9 @@ extern SemaphoreHandle_t xLineMutex;
 #define EMPTY_BYTE 0xFF //Note this is not entirely true, as when the flash is wiped, the value signifying an empty byte is 0xFF, but I should zero the memory when using it
 #define WRITE 0
 #define READ 1
-#define PICO_ADDR 0x34
+#define PICO_ADDR 0x30
 #define PICO_PACKET_SIZE_MAX 16
+#define SLAVE_PACKET_EMPTY 0xFF
 // handle
 
 

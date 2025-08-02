@@ -61,9 +61,10 @@
 
 // yaw must be in degrees
 void motors_init();
+void motors_move(bool ctrl);
 void set_pwm_dc(void); // just a wrapper for setting the motor speeds to the actual generator
-void move_polar(int16_t direction, float pwr, int16_t* yaw);
-void move_vector(int8_t x, int8_t y, int16_t* yaw);
+void move_polar(int16_t direction, float pwr, float yaw);
+void move_vector(int8_t x, int8_t y, float yaw);
 void control(float* speedsBuffer, size_t size);
 void update_speeds(float* pMtrSpeeds); // used for unit tests
 

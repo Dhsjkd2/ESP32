@@ -8,9 +8,9 @@
 #include "comms_i2c.h"
 #include "motor_math.h"
 #include "comms_uart.h"
-#include "statemachine.h"
+//#include "statemachine.h"
 #include "kicker.h"
-#include "statedefs.h"
+//#include "statedefs.h"
 // defines
 #ifndef CAMMS_DEBUG
     #define CAMMS_DEBUG
@@ -44,11 +44,13 @@ static void main_task(void* pParameters){
     // create data semaphore
     robot_data_semaphore = xSemaphoreCreateBinary();
     xSemaphoreTake(robot_data_semaphore, portMAX_DELAY); // take the semaphore 
+
+    esp_task_wdt_add(NULL);
     for(;;){
-        // copy data from the I2C and camera tasks to the overall robot data structure
-
-        // update the FSM
-
+        // Calculate speeds
+        move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
+        // Move motors
+        motors_move(false);
         // send data to Pi?
     }
 }
@@ -102,8 +104,13 @@ void app_main(void)
         //ESP_LOGI("MOTORS", "SETTING SPEEDS...");
         counter = counter + increment;
         pico_write(&data[0], sizeof(data)/sizeof(uint8_t));
-        pico_read(&recv_data[0], &checksum, 3);
-        ESP_LOG_BUFFER_HEX_LEVEL("I2C PICO RX", recv_data, 4, ESP_LOG_INFO);
+        pico_read(&recv_data[0], &checksum, 4);
+        if(checksum == crc8f(0x00, 4, &recv_data[0])){
+            ESP_LOG_BUFFER_HEX_LEVEL("I2C PICO RX", recv_data, 4, ESP_LOG_INFO);
+        }else{
+            ESP_LOGE("Main", "Checksum did not match...");
+        }
+        
         
         vTaskDelay(pdMS_TO_TICKS(1000));
     }

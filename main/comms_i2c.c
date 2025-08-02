@@ -74,7 +74,7 @@ void I2C_comms_init(){
     
     i2c_device_config_t stusb_config = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
-        .scl_speed_hz = 400000,
+        .scl_speed_hz = 400 * 1000,
         .scl_wait_us = 750
     };
     esp_err_t stusb_state = i2c_master_bus_add_device(master_bus_handle, &stusb_config, &STUSB_handle);
@@ -96,11 +96,11 @@ void I2C_comms_init(){
 
     i2c_device_config_t devices_config_handle = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
-        .scl_speed_hz = 400000,
+        .scl_speed_hz = 400 * 1000,
         .scl_wait_us = 750
     };
     ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
-    
+    vTaskDelay(pdMS_TO_TICKS(150));
     // create the FreeRTOS task
     const char * lineboard_task_name = "LINEBOARD";
     //xTaskCreate(xLineboardTask, lineboard_task_name, 1024, NULL configMAX_PRIORITIES - 2, NULL);
@@ -250,9 +250,13 @@ s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8
 
 s8 pico_read(u8* reg_data, u8* checksum, size_t size){
     uint8_t addr_r = PICO_ADDR << 1 | READ;
-    if(size > 0){
-        i2c_operation_job_t pico_read[] = {
+    uint8_t addr_w = PICO_ADDR << 1 | WRITE;
+    uint8_t start_addr = 0;
+    i2c_operation_job_t pico_read[] = {
         {.command = I2C_MASTER_CMD_START},
+        //{.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_w, .total_bytes = 1}},
+        //{.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &start_addr, .total_bytes = 1}},
+        //{.command = I2C_MASTER_CMD_START},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_r, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = size}},
         {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = checksum, .total_bytes = 1}},
@@ -264,17 +268,9 @@ s8 pico_read(u8* reg_data, u8* checksum, size_t size){
         ESP_LOGE("Pico Read", "Read failed... Reseting bus");
     }
     return ret;
-    }else{
-        ESP_LOGE("PICO READ", "Read must at least be one byte");
-    }
-    return 0;
 }
 
 s8 pico_write(u8* reg_data, size_t size){
-    /*
-    Packet:
-    W: [Addr][PB_Len][Data][CRC]
-    */
     uint8_t checksum = crc8f(0x00, size, reg_data);
     uint8_t addr_w = PICO_ADDR << 1 | WRITE;
     i2c_operation_job_t pico_write[] = {

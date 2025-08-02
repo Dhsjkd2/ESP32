@@ -23,6 +23,9 @@ typedef struct {
     int32_t line_vec[2];
     // localisation
     int32_t self_pos[2];
+    // Motors
+    int16_t robot_move_dir;
+    float robot_move_pwr;
     // kicker stuff
     bool can_kick_f;
     bool can_kick_b;
