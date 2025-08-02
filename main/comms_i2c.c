@@ -289,43 +289,5 @@ s8 pico_write(u8* reg_data, size_t size){
 }
 
 static void xLineboardTask(void* pParameters){
-    /*
-    const char* TAG = "Lineboard";
-    esp_task_wdt_add(NULL);
-    LineConfig line_sensor_configuration = {
-        .brightness = 0,
-        .colour = 0,
-        .threshold = 0,
-    };
-    uint8_t config_buf[PICO_PACKET_SIZE_MAX];
-    pb_ostream_t output_stream = pb_ostream_from_buffer(config_buf, sizeof(config_buf));
-    const pb_msgdesc_t* fields = LineConfig_fields;
-    if(!pb_encode(&output_stream, fields, &line_sensor_configuration)){
-        ESP_LOGE(TAG, "PB encode failed: %s\n", PB_GET_ERROR(&output_stream));
-    }
-    uint8_t data_buf[PICO_PACKET_SIZE_MAX];
-    pico_write(&RP2040_handle, PICO_ADDR, &config_buf[0], sizeof(config_buf));
-    uint8_t checksum;
-    for(;;){
-        esp_task_wdt_reset();
-        checksum = 0;
-        // packet: [PB len][PB][CRC]
-        pb_data = pico_read(&RP2040_handle, PICO_ADDR, pb_data, &checksum);
-        pb_istream_t input_data_stream = pb_istream_from_buffer(pb_data, PICO_PACKET_SIZE_MAX);
-        const pb_msgdesc_t *data_fields;
-        if(xSemaphoreTake(xLineMutex, pdMS_TO_TICKS(250))){
-            if(!pb_decode(&input_data_stream, data_fields, &line_sensor_data_raw)){
-                ESP_LOGE("I2C task", "Failed to decode data");
-                continue;
-            }
-            xSemaphoreGive(xLineMutex);
-            // Check crc
-            //if(checksum != crc8f(0x00, )){}
-        }else{
-            ESP_LOGE("I2C task", "Failed to acquire semaphore, cannot decode data");
-        }
-        
-    }
-    free(pb_data);
-    */
+    
 }

@@ -47,6 +47,8 @@ static void main_task(void* pParameters){
 
     esp_task_wdt_add(NULL);
     for(;;){
+        // take camera command and find move dir
+        
         // Calculate speeds
         move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
         // Move motors

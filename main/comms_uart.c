@@ -183,27 +183,17 @@ esp_err_t camera_comms_init(void){
 }
 // 
 void camera_write(uint8_t* data, int cnt){
-    /*Okay so there are actually three ways to write from the TX:
-    1. uart_write_bytes() -> This one blocks until the data is all transfered which isn't too good
-    2. uart_tx_chars() -> This one will write the data to the tx buffer, but it will cause an overflow (which is handled), meaning it may not broadcast the full packet
-     */
-    // can assume that the data already consists of the checksum and stuff all packaged nicely :3
-    // need to type cast pointer type of data as the function expects a void pointer
-    if(!uart_is_driver_installed(CAMERA_UART_CHANNEL)){
-        ESP_LOGE("CAMERA COMMS", "Warning: UART driver for uart number %d is not installed", CAMERA_UART_CHANNEL);
+    if(cnt > 255){
+        ESP_LOGE("Camera TX", "Max message size is 255 bytes!");
         return;
     }
-    //ESP_LOGI("CAMERA COMMS", "Initiating a write. Size: %d", cnt);
-    int ret = 0;
-    for(int i = 0; i < cnt; i++)
-    {
-        //ESP_LOGI("CAMERA COMMS", "Sending data. Byte: 0x%02x", *(data+i));
-        ret += uart_write_bytes(CAMERA_UART_CHANNEL, (const uint8_t*) data+i, sizeof(data));
-    }
-    if(ret == -1){
-        // need to figure out how to clear the TX buffer
-        ESP_LOGE("CAMERA COMMS", "Write failed...");
-    }
+    char header[] = {'0xAA', (char) cnt};
+    uint8_t checksum = crc8f(0x00, cnt, data);
+    char end_payload[] = {checksum, '0x0A'};
+
+    uart_write_bytes(CAMERA_UART_CHANNEL, header, 2 * sizeof(char));
+    uart_write_bytes(CAMERA_UART_CHANNEL, (char*) data, cnt);
+    uart_write_bytes(CAMERA_UART_CHANNEL, end_payload, 2 * sizeof(char));
 }
 
 uint8_t crc8f(uint8_t crc, size_t size, uint8_t* pBuffer){
