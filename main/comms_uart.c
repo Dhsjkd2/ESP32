@@ -67,21 +67,15 @@ static void xCameraTask(void* pParameters){
     static const char *TAG = "CameraRXTask"; // task name
     esp_task_wdt_add(NULL); // add the current task to the twdt
     ESP_LOGI(TAG, "Starting camera recieve routine");
-    uint8_t start_byte;
-    uint8_t end_byte;
-    int rx_read_bytes;
+    uint8_t start_byte = 0;
+    uint8_t end_byte = 0;
     
     for(;;){
         // packet [start][len][PB][crc][end]
         esp_task_wdt_reset();
-        start_byte = 0;
-        end_byte = 0;
-        rx_read_bytes = 0;
-        rx_read_bytes = uart_read_bytes(CAMERA_UART_CHANNEL, &start_byte, 1, pdMS_TO_TICKS(500));
-        //ESP_LOGI(TAG, "Uart read size: %d. Data: 0x%02x", rx_read_bytes, start_byte);
+        uart_read_bytes(CAMERA_UART_CHANNEL, &start_byte, 1, pdMS_TO_TICKS(500));
         
-        if(start_byte != 0xAA){ // keep waiting for the start byte
-            //ESP_LOGI(TAG, "Start Byte not detected. Got: 0x%02x", start_byte);
+        if(start_byte != 0xAA){
             continue;
         }
         
@@ -89,26 +83,21 @@ static void xCameraTask(void* pParameters){
         uint8_t pb_len_buff;
         
         uart_read_bytes(CAMERA_UART_CHANNEL, &pb_len_buff, 1, pdMS_TO_TICKS(150));
-        //ESP_LOGI(TAG, "PB size: %d", pb_len_buff);
-        /*
-        According to the python test script, the PB test data has a length of 23, and across 2 bytes results in \x17\x00. 0x17 is 23 in binary, hence the 2nd byte of data should be shifted by 8 forward and ored with the first byte
-        */
-        // read the PB data into an array
+
         uint8_t data[pb_len_buff];
         uart_read_bytes(CAMERA_UART_CHANNEL, &data[0], pb_len_buff, pdMS_TO_TICKS(50));
-        //ESP_LOG_BUFFER_HEX_LEVEL(TAG, data, pb_len_buff, ESP_LOG_INFO);
-        // read checksum
+
         uint8_t checksum = 0;
         uart_read_bytes(CAMERA_UART_CHANNEL, &checksum, 1, pdMS_TO_TICKS(250));
-        //ESP_LOGI(TAG, "Read checksum: 0x%02x", checksum);
+
         uint8_t calculated_checksum = crc8f(0x00, pb_len_buff, &data[0]);
-        // if checksum test passes, then keep data, else disregard 
+
         if(checksum != calculated_checksum){
             ESP_LOGE(TAG, "Checksum test failed. Recieved checksum: 0x%02x. Calculated checksum: 0x%02x", checksum, calculated_checksum);
             uart_flush_input(CAMERA_UART_CHANNEL);
             continue;
         }
-        // (ONLY IF PASS ABOVE) pb decode
+
         pb_istream_t data_stream = pb_istream_from_buffer(data, pb_len_buff);
         const pb_msgdesc_t *fields = CameraData_fields;
         void* dest = &Camera_Data;

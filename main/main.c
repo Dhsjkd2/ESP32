@@ -10,7 +10,7 @@
 #include "comms_uart.h"
 //#include "statemachine.h"
 #include "kicker.h"
-//#include "statedefs.h"
+#include "statedefs.h"
 // defines
 #ifndef CAMMS_DEBUG
     #define CAMMS_DEBUG
@@ -48,11 +48,11 @@ static void main_task(void* pParameters){
     esp_task_wdt_add(NULL);
     for(;;){
         // take camera command and find move dir
-        
+
         // Calculate speeds
-        move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
+        //move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
         // Move motors
-        motors_move(false);
+        //motors_move(false);
         // send data to Pi?
     }
 }
@@ -61,7 +61,7 @@ void app_main(void)
 {
     // setup
     float yaw = 0.0f;
-    I2C_comms_init();
+    
     
     // first actually init the comms
     vTaskDelay(pdMS_TO_TICKS(1000));
@@ -78,15 +78,21 @@ void app_main(void)
     int counter = 0;
     camera_comms_init();
     uint8_t data[4] = {'A', 'B', 'C', 'D'};
-    uint8_t recv_data[4] = {0, 0, 0, 0};
+    uint8_t recv_data[8];
     uint8_t checksum;
+    uint8_t button_read_reg = TCA9534_REGISTER_OUTPUT_PORT;
     int increment = 1;
     enable_motors();
-
+    uint8_t buttons_mask_current = 0;
     // create tasks
+    if(robot_data_sem == NULL){
+        robot_data_sem = xSemaphoreCreateMutex();
+    }
+    I2C_comms_init();
     for(;;)
     {
-        memset(&recv_data[0], 0, 4);
+        memset(&recv_data[0], 0, 2 * sizeof(float));
+        buttons_mask_current = 0;
         // update yaw + print
         bno055_convert_float_euler_h_deg(&yaw);
         ESP_LOGI("BNO_YAW", "Current yaw: %f", yaw);
@@ -105,14 +111,10 @@ void app_main(void)
         
         //ESP_LOGI("MOTORS", "SETTING SPEEDS...");
         counter = counter + increment;
-        pico_write(&data[0], sizeof(data)/sizeof(uint8_t));
-        pico_read(&recv_data[0], &checksum, 4);
-        if(checksum == crc8f(0x00, 4, &recv_data[0])){
-            ESP_LOG_BUFFER_HEX_LEVEL("I2C PICO RX", recv_data, 4, ESP_LOG_INFO);
-        }else{
-            ESP_LOGE("Main", "Checksum did not match...");
-        }
-        
+
+        RD_LOCK
+        ESP_LOGI("Main", "Buttons mask: 0x%02x", current_robot.buttons_mask);
+        RD_UNLOCK
         
         vTaskDelay(pdMS_TO_TICKS(1000));
     }

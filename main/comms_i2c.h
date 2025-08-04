@@ -10,6 +10,8 @@
 #include "driver/i2c_types.h"
 #include "bno055.h"
 #include "stusb4710.h"
+#include "TCA9534.h"
+#include "statedefs.h"
 #include "esp_log.h"
 #include "esp_check.h"
 #include "freertos/FreeRTOS.h"
@@ -45,8 +47,9 @@ extern SemaphoreHandle_t xLineMutex;
 #define WRITE 0
 #define READ 1
 #define PICO_ADDR 0x30
-#define PICO_PACKET_SIZE_MAX 16
+#define PICO_PACKET_SIZE_MAX 8
 #define SLAVE_PACKET_EMPTY 0xFF
+#define BUTTONS_SAMPLE_CNT 4
 // handle
 
 

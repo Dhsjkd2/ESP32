@@ -43,10 +43,9 @@
 extern SemaphoreHandle_t xUartMutex;
 extern CameraData Camera_Data;
 
+
 esp_err_t camera_comms_init(void); // set the comm pins + config the driver
-// raw functions
-// not to be used directly
-void camera_write(void);
+void camera_write(uint8_t* data, int cnt);
 void camera_read(uint8_t* data_buff, size_t size);
 // wrapper camera functions
 
