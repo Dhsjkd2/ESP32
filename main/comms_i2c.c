@@ -24,7 +24,7 @@ static void drive_outputs(uint8_t pin){
                 {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &P0_mask, . total_bytes = 1}},
                 {.command = I2C_MASTER_CMD_STOP}
             };
-            i2c_master_execute_defined_operations(TCA_handle, set_output_1, sizeof(set_output_1) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
+            i2c_master_execute_defined_operations(TCA_handle, set_output_1, sizeof(set_output_1) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(350));
             break;
         case 0x01:
             // set P1 to low
@@ -35,7 +35,7 @@ static void drive_outputs(uint8_t pin){
                 {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &P1_mask, .total_bytes = 1}},
                 {.command = I2C_MASTER_CMD_STOP}
             };
-            i2c_master_execute_defined_operations(TCA_handle, set_output_2, sizeof(set_output_2) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
+            i2c_master_execute_defined_operations(TCA_handle, set_output_2, sizeof(set_output_2) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(350));
             break;
         case 0x02:
             // set both outputs high (reset)
@@ -46,7 +46,7 @@ static void drive_outputs(uint8_t pin){
                 {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &CLR_mask, .total_bytes = 1}},
                 {.command = I2C_MASTER_CMD_STOP}
             };
-            i2c_master_execute_defined_operations(TCA_handle, set_output_clr, sizeof(set_output_clr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
+            i2c_master_execute_defined_operations(TCA_handle, set_output_clr, sizeof(set_output_clr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(350));
             break;
         default:
             // We only have two rows :/
@@ -58,14 +58,15 @@ static void drive_outputs(uint8_t pin){
 static void get_button_states(uint8_t* button_mask) {
     uint8_t TCA_addr_r = TCA9534_ADDR << 1 | READ;
     uint8_t TCA_addr_w = TCA9534_ADDR << 1 | WRITE;
-    uint8_t reg_read = TCA9534_REGISTER_OUTPUT_PORT;
+    uint8_t reg_read = TCA9534_REGISTER_INPUT_PORT;
+    uint8_t dummy = 0;
     i2c_operation_job_t get_buttons[] = {
         {.command = I2C_MASTER_CMD_START}, 
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &TCA_addr_w, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_read, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_START},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &TCA_addr_r, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = button_mask, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = &dummy, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = button_mask, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP}
     };
@@ -77,12 +78,11 @@ static void get_button_states(uint8_t* button_mask) {
 }
 
 static void xMainI2CTask(void* pParameters){
+    esp_task_wdt_add(NULL);
     // counter
     uint8_t loop_counter = 0;
     // clear buttons
     drive_outputs(0x02);
-    // config line sensors
-    //pico_write();
     current_data_robot_t* pRobotData = (current_data_robot_t*) pParameters;
     uint8_t mask_0 = 0;
     uint8_t mask_1 = 0;
@@ -90,9 +90,12 @@ static void xMainI2CTask(void* pParameters){
     uint8_t line_data_checksum = 0;
     uint8_t line_data[PICO_PACKET_SIZE_MAX];
     uint8_t calculated_checksum = 0;
+    uint8_t data[] = {0xFF, 0xFF, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00};
     for(;;){
+        // reset wdt
+        esp_task_wdt_reset();
         // clear stuff
-        memset(&line_data, 0, PICO_PACKET_SIZE_MAX);
+        memset(&line_data[0], 0, PICO_PACKET_SIZE_MAX);
         calculated_checksum = 0;
         line_data_checksum = 0;
 
@@ -100,32 +103,51 @@ static void xMainI2CTask(void* pParameters){
             /*
             // Every 4 iterations, sample the buttons (otherwise will take too much time)
             drive_outputs(0x00);
+            vTaskDelay(pdMS_TO_TICKS(1));
             get_button_states(&mask_0);
             drive_outputs(0x01);
+            vTaskDelay(pdMS_TO_TICKS(1));
             get_button_states(&mask_1);
             drive_outputs(0x02);
-            result = mask_1 | mask_0 >> 2;
+            vTaskDelay(pdMS_TO_TICKS(1));
+            result = (mask_1) | (mask_0 >> 2);
             RD_LOCK
             pRobotData->buttons_mask = result;
             RD_UNLOCK
+            vTaskDelay(pdMS_TO_TICKS(5));
             */
         }
         /*
-        if(){
+        RD_LOCK
+        if(current_robot.desired_colour != 0xFFFFFFF){
             // If Pi commands the line sensor to be re-configured
-            pico_write();
+            // Pre-defined tuned settings stored on the line sensor
+            uint8_t data[] = {
+                (uint8_t) (current_robot.desired_colour) & 0xFF,
+                (uint8_t) (current_robot.desired_colour >> 8) & 0xFF,
+                (uint8_t) (current_robot.desired_colour >> 16) & 0xFF,
+                (uint8_t) (current_robot.desired_colour >> 24) & 0xFF,
+                0x00,
+                0x00,
+                0x00,
+                0x00
+            };
+            pico_write(&data[0], PICO_PACKET_SIZE_MAX);
         }
+        RD_UNLOCK
         */
         /* -- Main logic -- */
         
         // read line sensor
+        pico_write(&data[0], PICO_PACKET_SIZE_MAX); // TX test
         pico_read(&line_data[0], &line_data_checksum, PICO_PACKET_SIZE_MAX); // max size doesn't include checksum
         calculated_checksum = crc8f(0x00, PICO_PACKET_SIZE_MAX, &line_data[0]);
         if(calculated_checksum != line_data_checksum){
             memset(&line_data, 0, PICO_PACKET_SIZE_MAX);
             ESP_LOGE("Main I2C Task", "Checksums don't match... Calculated: 0x%02x. Got: 0x%02x", calculated_checksum, line_data_checksum);
+            continue; // keep reading if it fails as this is arguably more important
         }else{
-            // if checksum test passes, use this data
+            // if checksum test passes, send data
             RD_LOCK
             memcpy(&(pRobotData->line_dir), &line_data[0], sizeof(float));
             memcpy(&(pRobotData->line_dist), &line_data[PICO_PACKET_SIZE_MAX / 2], sizeof(float));
@@ -208,16 +230,16 @@ void I2C_comms_init(){
     };
     esp_err_t stusb_state = i2c_master_bus_add_device(master_bus_handle, &stusb_config, &STUSB_handle);
     // write to the STUSB and configure it
-    vTaskDelay(pdMS_TO_TICKS(10));
+    vTaskDelay(pdMS_TO_TICKS(1));
     if(stusb_state == ESP_OK){
         stusb_init(STUSB_DPM_SRC_PDO1_0, &PDO_15W[0]); // set first to 15W (5V/3A)
-        stusb_init(STUSB_DPM_SRC_PDO2_0, &PDO_15W[0]);
-        stusb_init(STUSB_DPM_SRC_PDO3_0, &PDO_15W[0]);
-        stusb_init(STUSB_DPM_SRC_PDO4_0, &PDO_15W[0]);
-        stusb_init(STUSB_DPM_SRC_PDO5_0, &PDO_15W[0]);
+        stusb_init(STUSB_DPM_SRC_PDO2_0, &PDO_25W[0]);
+        stusb_init(STUSB_DPM_SRC_PDO3_0, &PDO_25W[0]);
+        stusb_init(STUSB_DPM_SRC_PDO4_0, &PDO_25W[0]);
+        stusb_init(STUSB_DPM_SRC_PDO5_0, &PDO_25W[0]);
     }
-    //i2c_master_bus_rm_device(STUSB_handle); // Delete STUSB4710 handle when we finish setting it up
-
+    vTaskDelay(pdMS_TO_TICKS(1));
+    i2c_master_bus_rm_device(STUSB_handle); // Delete STUSB4710 handle when we finish setting it up
     i2c_device_config_t TCA_config = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
         .scl_speed_hz = 400 * 1000,
@@ -247,10 +269,9 @@ void I2C_comms_init(){
         .scl_wait_us = 750
     };
     ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
-    vTaskDelay(pdMS_TO_TICKS(150));
     // create the FreeRTOS task
     const char * NameTask = "I2C Main";
-    xTaskCreate(xMainI2CTask, NameTask, 4096, (void*) &current_robot, configMAX_PRIORITIES - 2, NULL);
+    xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 2, NULL);
     if(ret != ESP_OK){
         ESP_LOGE("I2C Master", "Comms init failed");
     }else{
@@ -409,7 +430,7 @@ s8 pico_read(u8* reg_data, u8* checksum, size_t size){
         {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = checksum, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP},
     };
-    esp_err_t ret = i2c_master_execute_defined_operations(RP2040_handle, pico_read, sizeof(pico_read)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
+    esp_err_t ret = i2c_master_execute_defined_operations(RP2040_handle, pico_read, sizeof(pico_read)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(350));
     if(ret != ESP_OK){
         ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
         ESP_LOGE("Pico Read", "Read failed... Reseting bus");
@@ -427,7 +448,7 @@ s8 pico_write(u8* reg_data, size_t size){
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &checksum, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP},
     };
-    esp_err_t ret = i2c_master_execute_defined_operations(RP2040_handle, pico_write, sizeof(pico_write)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(250));
+    esp_err_t ret = i2c_master_execute_defined_operations(RP2040_handle, pico_write, sizeof(pico_write)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(350));
     if(ret != ESP_OK){
         ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
         ESP_LOGE("Pico Write", "Write failed... Reseting bus");

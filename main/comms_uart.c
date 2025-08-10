@@ -2,7 +2,8 @@
 
 SemaphoreHandle_t xUartMutex = NULL;
 SemaphoreHandle_t xCameraTaskMain = NULL;
-CameraData Camera_Data = CameraData_init_zero;
+UndercarriageCMD Camera_CMD = UndercarriageCMD_init_zero;
+UndercarriageInfo Camera_data_packet = UndercarriageInfo_init_zero;
 
 static const uint8_t CRC_Table[] = {
     0x00,0x97,0xB9,0x2E,0xE5,0x72,0x5C,0xCB,
@@ -99,13 +100,12 @@ static void xCameraTask(void* pParameters){
         }
 
         pb_istream_t data_stream = pb_istream_from_buffer(data, pb_len_buff);
-        const pb_msgdesc_t *fields = CameraData_fields;
-        void* dest = &Camera_Data;
+        const pb_msgdesc_t *fields = UndercarriageCMD_fields;
+        void* dest = &Camera_CMD;
         // move the decoded data where it supposed to go
         if(xSemaphoreTake(xUartMutex, pdMS_TO_TICKS(500))){ // take the UART data sem for the camera
             if(!pb_decode(&data_stream, fields, dest)){
                 ESP_LOGE(TAG, "PB decode failed! Error: %s", PB_GET_ERROR(&data_stream));
-                vTaskDelay(pdMS_TO_TICKS(20));
                 continue;
             }
             #if defined(CAMMS_DEBUG)
@@ -114,8 +114,8 @@ static void xCameraTask(void* pParameters){
                 
             #endif
             xSemaphoreGive(xUartMutex); // return the mutex
+            xSemaphoreGive(xCameraTaskMain); // got a good cam packet
         }
-        // need to "feed" the watchdog to not trigger a reset
         uart_read_bytes(CAMERA_UART_CHANNEL, &end_byte, 1, pdMS_TO_TICKS(50)); // read the end byte
     }
 }
@@ -164,7 +164,7 @@ esp_err_t camera_comms_init(void){
         xSemaphoreGive(xUartMutex);
     }
     const char * camera_routine_name = "CAMERA_RX";
-    const char * camera_tx = "CAMERA_TX";
+    // const char * camera_tx = "CAMERA_TX";
     xTaskCreate(xCameraTask, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 1, NULL);
     //xTaskCreate(basic_rx_test, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 1, NULL);
     //xTaskCreate(basic_tx_test, camera_tx, 4096, NULL, configMAX_PRIORITIES - 2, NULL);

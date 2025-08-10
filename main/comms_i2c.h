@@ -50,7 +50,12 @@ extern SemaphoreHandle_t xLineMutex;
 #define PICO_PACKET_SIZE_MAX 8
 #define SLAVE_PACKET_EMPTY 0xFF
 #define BUTTONS_SAMPLE_CNT 4
-// handle
+
+// type-defs
+typedef struct {
+    uint8_t color[4];
+    float line_threshold;
+}config_settings_t;
 
 
 // FUNCTIONS

@@ -21,12 +21,21 @@ message CameraData {
 */
 
 message UndercarriageCMD {
-    uint32
+    // colour to set 
+    uint32 colour_line_sensor = 1; // 0xFFFFFFFF if not needed
+    // movement direction + yaw control
+    float move_dir = 2; // 0xFFFFFFFF for brake, doesn't disable motors
+    float move_pwr = 3;
+    // movement vector components
+    float x_comp = 4;
+    float y_comp = 5;
+    bool control = 6;
+    bool stop = 7; // stop the motors
 }
 
 message UndercarriageInfo {
     float line_dir = 1;
     float line_dist = 2;
     float yaw = 3;
-    uint32 button_states; // bitmask for the state of each specific button
+    uint32 button_states = 4; // bitmask for the state of each specific button
 }

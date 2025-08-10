@@ -154,10 +154,7 @@ void motors_init(){
 
 }
 
-void motors_move(bool ctrl){
-    if(ctrl){
-        // implement
-    }
+void motors_move(){
     set_pwm_dc();
 }
 
@@ -168,44 +165,84 @@ void set_pwm_dc(void){
     ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motord_cmpr, (uint32_t) ((speeds[3])*PERIOD_TICKS/100)));
 }
 
-void move_polar(int16_t direction, float pwr, float yaw){
+void move_polar(float direction, float pwr, float yaw){
     float speeds_buf[4];
     // implement
-    direction %= 360; // make sure 0<=angle<360
+    direction = fmodf(direction, 360.0f); // make sure 0<=angle<360
     // for yaw, use the CORRECTION_RATE macro to determine. 
     if(ISBETWEEN(0, 90, direction)){
-        speeds_buf[0] = 0.0f;
-        speeds_buf[1] = 0.0f;
-        speeds_buf[2] = 0.0f;
-        speeds_buf[3] = 0.0f;
+        speeds_buf[0] = pwr * (cosf(55 * DEGTORAD) - tanf(direction * DEGTORAD) * sinf(55 * DEGTORAD)) / (cosf(55 * DEGTORAD) + tanf(direction * DEGTORAD) * sinf(55 * DEGTORAD));
+        speeds_buf[1] = -pwr;
+        speeds_buf[2] = -pwr * (cosf(55 * DEGTORAD) - tanf(direction * DEGTORAD) * sinf(55 * DEGTORAD)) / (cosf(55 * DEGTORAD) + tanf(direction * DEGTORAD) * sinf(55 * DEGTORAD));
+        speeds_buf[3] = pwr;   
     }else if(ISBETWEEN(90, 180, direction)){
-        speeds_buf[0] = 0.0f;
-        speeds_buf[1] = 0.0f;
-        speeds_buf[2] = 0.0f;
-        speeds_buf[3] = 0.0f;
+        speeds_buf[0] = -pwr;
+        speeds_buf[1] = -pwr * (cosf(35 * DEGTORAD) - tanf((direction - 90.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 90.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
+        speeds_buf[2] = pwr;
+        speeds_buf[3] = pwr * (cosf(35 * DEGTORAD) - tanf((direction - 90.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 90.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
     }else if(ISBETWEEN(180, 270, direction)){
-        speeds_buf[0] = 0.0f;
-        speeds_buf[1] = 0.0f;
-        speeds_buf[2] = 0.0f;
-        speeds_buf[3] = 0.0f;
+        speeds_buf[0] = -pwr * (cosf(35 * DEGTORAD) - tanf((direction - 180.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 180.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
+        speeds_buf[1] = pwr;
+        speeds_buf[2] = pwr * (cosf(35 * DEGTORAD) - tanf((direction - 180.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 180.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
+        speeds_buf[3] = -pwr;
     }else if(ISBETWEEN(270, 360, direction)){
-        speeds_buf[0] = 0.0f;
-        speeds_buf[1] = 0.0f;
-        speeds_buf[2] = 0.0f;
-        speeds_buf[3] = 0.0f;
+        speeds_buf[0] = pwr;
+        speeds_buf[1] = pwr * (cosf(35 * DEGTORAD) - tanf((direction - 270.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 270.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
+        speeds_buf[2] = -pwr;
+        speeds_buf[3] = -pwr * (cosf(35 * DEGTORAD) - tanf((direction - 270.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 270.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
     }
-    memcpy(&speeds_buf, &speeds, sizeof(speeds_buf)/sizeof(float));
+    // apply the yaw correction
+    for(int i = 0; i < 4; i++){
+        speeds_buf[i] += yaw * CORRECTION_RATE;
+    }
+    // scale the speeds so they do not exceed max duty cycle (1.0f)
+    float scale = 1 / max_in_arr(&speeds_buf[0], sizeof(speeds_buf)/sizeof(float));
+    for(int i = 0; i < 4; i++){
+        speeds_buf[i] *= scale;
+        if(speeds_buf[i] < 0){
+            speeds_buf[i] = MAP(-1, 0, 0.5, 0, speeds_buf[i]);
+        }else if(speeds_buf[i] > 0){
+            speeds_buf[i] = MAP(0, 1, 0.5, 1, speeds_buf[i]);
+        }else{
+            speeds_buf[i] = 0.5f; // if speed is 0, set to 50% duty cycle (brake)
+        }
+    }
+    memcpy(&speeds_buf[0], &speeds, sizeof(speeds_buf)/sizeof(float));
 }
-void move_vector(int8_t x, int8_t y, float yaw){
+void move_vector(float x, float y, float yaw, bool lctrl){
     float speeds_buf[4];
     // simple P controller for the yaw
     // need to adjust the constant
-    speeds_buf[0] = x * -cosf(55) + y * sinf(55) + yaw * 0.7;
-    speeds_buf[1] = x * -cosf(55) + y * -sinf(55) + yaw * 0.7;
-    speeds_buf[2] = x * cosf(55) + y * -sinf(55) + yaw * 0.7;
-    speeds_buf[3] = x * cosf(55) + y * sinf(55) + yaw * 0.7;
+    RD_LOCK
+    if(lctrl && !(current_robot.line_dir == (float) 0xFFFFFFFF)){
+        // apply line avoidance
+        float theta_rad = -current_robot.line_dir * DEGTORAD;
+        float vx = cosf(theta_rad), vy = sinf(theta_rad);
+        
+        float dot = x * vx + y * vy;
+        // projection
+        x *= dot;
+        y *= dot;
+    }
+    RD_UNLOCK
+    speeds_buf[0] = x * -cosf(35.0f * DEGTORAD) + y * sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
+    speeds_buf[1] = x * -cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
+    speeds_buf[2] = x * cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
+    speeds_buf[3] = x * cosf(35.0f * DEGTORAD) + y * sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
 
-    memcpy(&speeds_buf, &speeds, sizeof(speeds_buf)/sizeof(float));
+    // scale the speeds so they do not exceed max duty cycle (1.0f)
+    float scale = 1 / max_in_arr(&speeds_buf[0], sizeof(speeds_buf)/sizeof(float));
+    for(int i = 0; i < 4; i++){
+        speeds_buf[i] *= scale;
+        if(speeds_buf[i] < 0){
+            speeds_buf[i] = MAP(-1, 0, 0.5, 0, speeds_buf[i]);
+        }else if(speeds_buf[i] > 0){
+            speeds_buf[i] = MAP(0, 1, 0.5, 1, speeds_buf[i]);
+        }else{
+            speeds_buf[i] = 0.5f; // if speed is 0, set to 50% duty cycle (brake)
+        }
+    }
+    memcpy(&speeds_buf[0], &speeds, sizeof(speeds_buf)/sizeof(float));
 }
 void control(float* speedsBuffer, size_t size){
 
@@ -273,3 +310,12 @@ void dribbler_init(void){
     set_speed(0);
 }
 
+void speeds_clr(void){
+    // clear the speeds array
+    memset(&speeds, 0, sizeof(speeds));
+    // set the speeds to 50% duty cycle (brake)
+    for(int i = 0; i < 4; i++){
+        speeds[i] = 0.5f;
+    }
+    set_pwm_dc(); // update the PWM signals
+}

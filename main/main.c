@@ -15,18 +15,21 @@
 #ifndef CAMMS_DEBUG
     #define CAMMS_DEBUG
 #endif
+#define MOTORS_OFF gpio_set_level(GPIO_NUM_39, 0);
+#define MOTORS_ON  gpio_set_level(GPIO_NUM_39, 1);
+
 //#define FAST_MODE // for the BNO fast mode (400khz)
 
 // static + const variables
 
-// FreeRTOS
-SemaphoreHandle_t robot_data_semaphore = NULL;
 
 // function declarations
 inline void enable_motors(void);
 inline void disable_motors(void);
 
 static void main_task(void* pParameters){
+    // init data struct
+    robot_init();
     // init bno055
     float yaw = 0.0f;
     bno_comms_init(BNO055_PORT);
@@ -34,6 +37,7 @@ static void main_task(void* pParameters){
     init_bno055(&config_settings);
 
     motors_init();
+    MOTORS_OFF
     // create camera task
     camera_comms_init();
     // create main I2C bus task
@@ -41,90 +45,58 @@ static void main_task(void* pParameters){
     // init dribbler
     dribbler_init();
 
-    // create data semaphore
-    robot_data_semaphore = xSemaphoreCreateBinary();
-    xSemaphoreTake(robot_data_semaphore, portMAX_DELAY); // take the semaphore 
-
     esp_task_wdt_add(NULL);
     for(;;){
-        // take camera command and find move dir
+        // reset wdt
+        esp_task_wdt_reset();
+        // update yaw
+        bno055_convert_float_euler_h_deg(&yaw);
 
-        // Calculate speeds
-        //move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
-        // Move motors
-        //motors_move(false);
-        // send data to Pi?
+        // populate camera data struct
+        uint8_t camera_data_buf[CAMERA_BUFFER_SIZE_TX] = {0};
+        Camera_data_packet.yaw = yaw;
+        RD_LOCK
+        Camera_data_packet.button_states = current_robot.buttons_mask;
+        Camera_data_packet.line_dir = current_robot.line_dir;
+        Camera_data_packet.line_dist = current_robot.line_dist;
+        RD_UNLOCK
+        pb_ostream_t camera_data_stream = pb_ostream_from_buffer(camera_data_buf, CAMERA_BUFFER_SIZE_TX);
+        if(!pb_encode(&camera_data_stream, UndercarriageInfo_fields, &Camera_data_packet)){
+            ESP_LOGE("Main", "Cannot encode data...");
+        }
+        camera_write(&camera_data_buf[0], camera_data_stream.bytes_written);
+        // take camera command and find move dir
+        if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
+            // wait for valid camera data
+            RD_LOCK
+            UART_LOCK
+            current_robot.robot_move_dir = Camera_CMD.move_dir;
+            current_robot.robot_move_pwr = Camera_CMD.move_pwr;
+            current_robot.control = Camera_CMD.control;
+            current_robot.running = Camera_CMD.stop;
+            UART_UNLOCK
+            ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
+            // determine which method to use
+            MOTORS_ON
+            if(!current_robot.running){
+                // stop motors
+                MOTORS_OFF
+            }else if(current_robot.robot_move_dir == -1.0f){
+                MOTORS_BRAKE
+            }else if(current_robot.line_dir == (float) 0xFFFFFFFF){
+                move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
+            }else{
+                move_vector(current_robot.x_comp, current_robot.y_comp, yaw, current_robot.control);
+            }
+            RD_UNLOCK
+            motors_move();
+        }
     }
 }
 
 void app_main(void)
 {
-    // setup
-    float yaw = 0.0f;
-    
-    
-    // first actually init the comms
-    vTaskDelay(pdMS_TO_TICKS(1000));
-    bno_comms_init(BNO055_PORT);
-        
-    
-    // then setup the BNO HAL
-    vTaskDelay(pdMS_TO_TICKS(25));
-    struct bno055_t config_settings = {0};
-    init_bno055(&config_settings);
-    
-    //loop
-    motors_init();
-    int counter = 0;
-    camera_comms_init();
-    uint8_t data[4] = {'A', 'B', 'C', 'D'};
-    uint8_t recv_data[8];
-    uint8_t checksum;
-    uint8_t button_read_reg = TCA9534_REGISTER_OUTPUT_PORT;
-    int increment = 1;
-    enable_motors();
-    uint8_t buttons_mask_current = 0;
-    // create tasks
-    if(robot_data_sem == NULL){
-        robot_data_sem = xSemaphoreCreateMutex();
-    }
-    I2C_comms_init();
-    for(;;)
-    {
-        memset(&recv_data[0], 0, 2 * sizeof(float));
-        buttons_mask_current = 0;
-        // update yaw + print
-        bno055_convert_float_euler_h_deg(&yaw);
-        ESP_LOGI("BNO_YAW", "Current yaw: %f", yaw);
-
-        //__asm__ __volatile__("nop");
-        if(counter == 0){
-            increment = 1;
-        }
-        if(counter == 100){
-            increment = -1;
-        }
-        counter = counter + increment;
-        float current_speeds[4] = {counter, counter, counter, counter};
-        //update_speeds(&current_speeds[0]);
-        //set_pwm_dc();
-        
-        //ESP_LOGI("MOTORS", "SETTING SPEEDS...");
-        counter = counter + increment;
-
-        RD_LOCK
-        ESP_LOGI("Main", "Buttons mask: 0x%02x", current_robot.buttons_mask);
-        RD_UNLOCK
-        
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-    //xTaskCreate();
+    puts("Starting main task...\n");
+    xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
 }
 
-inline void enable_motors(void){
-    gpio_set_level(GPIO_NUM_39, 1);
-}
-
-inline void disable_motors(void){
-    gpio_set_level(GPIO_NUM_39, 0);
-}

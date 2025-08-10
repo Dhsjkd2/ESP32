@@ -18,14 +18,15 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "utils.h"
+#include "statedefs.h"
 
 // defines
 // move motors
 #define FREQ_PWM 200000 // need quite a high PWM frequency for desired control scheme, though this is just for future people to understand
 #define FREQ_RESOLUTION 80000000// placeholder
-#define MOTORA GPIO_NUM_42
+#define MOTORA GPIO_NUM_38
 #define MOTORB GPIO_NUM_48
-#define MOTORC GPIO_NUM_38
+#define MOTORC GPIO_NUM_42
 #define MOTORD GPIO_NUM_40
 #define SPEED_SIZE sizeof(speeds) / sizeof(float)
 #define PERIOD_TICKS 400
@@ -50,23 +51,25 @@
 #define ISBETWEEN(LOW, HIGH, X) (( LOW < X || LOW == X) ? ((X < HIGH) ? true: false): false)
 // are calculated by compiler which will be very fast for use :3
 #define DELAYRCMS (uint32_t) 50 // used for the SMA to map to the correct value for smoothstep
-#define DEGTORAD M_PI/180
-#define RADTODEG 180/M_PI
+#define DEGTORAD M_PI/180.0f
+#define RADTODEG 180.0f/M_PI
 #define PLACEHOLDER NULL
+#define MOTORS_BRAKE speeds_clr();
 #define MAP(IN_LOW, IN_HIGH, OUT_LOW, OUT_HIGH, VAL) ((((VAL-IN_LOW) * (OUT_HIGH-OUT_LOW)) / ((IN_HIGH-IN_LOW))) + OUT_LOW)
 #define CORRECTION_RATE 0.7
-#define GPTIMER_RESOLUTION 1000000
-#define GPTIMER_TICKS_TO_MS(X) (X * 1 / GPTIMER_RESOLUTION) // if resolution is 1000, should return milliseconds
-
+#define M_ANGLE 35
+// external functions
+extern float speeds[4]; // speeds are stored in order, MOTORA, MOTORB, MOTORC, MOTORD
 
 // yaw must be in degrees
 void motors_init();
-void motors_move(bool ctrl);
+void motors_move();
 void set_pwm_dc(void); // just a wrapper for setting the motor speeds to the actual generator
-void move_polar(int16_t direction, float pwr, float yaw);
-void move_vector(int8_t x, int8_t y, float yaw);
+void move_polar(float direction, float pwr, float yaw);
+void move_vector(float x, float y, float yaw, bool lctrl);
 void control(float* speedsBuffer, size_t size);
 void update_speeds(float* pMtrSpeeds); // used for unit tests
+void speeds_clr(void);
 
 // The ESC functions will also be implemented here. (Very similar)
 // Will use group_id = 1 (other MPCWM block)

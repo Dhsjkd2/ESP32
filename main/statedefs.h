@@ -10,11 +10,15 @@ typedef struct {
     bool is_out;
     float line_dir;
     float line_dist;
+    bool control;
     // localisation
     int32_t self_pos[2];
     // Motors
-    int16_t robot_move_dir;
+    float robot_move_dir;
     float robot_move_pwr;
+    float x_comp;
+    float y_comp;
+    bool running;
     // kicker stuff
     bool can_kick_f;
     bool can_kick_b;
@@ -22,16 +26,19 @@ typedef struct {
     float yaw;
     // buttons
     uint8_t buttons_mask;
+    // leds
+    uint32_t desired_colour
 } current_data_robot_t;
 
 
 extern current_data_robot_t current_robot;
-extern SemaphoreHandle_t robot_data_sem;
+extern SemaphoreHandle_t robot_data_semaphore;
 #define MAX_ROBOT_SEM_TIMEOUT_MS 100
-#define RD_LOCK if(xSemaphoreTake(robot_data_sem, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
-#define RD_UNLOCK xSemaphoreGive(robot_data_sem);}else{ESP_LOGE("FSM", "Failed to acquire robot data semaphore");}
+#define RD_LOCK if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
+#define RD_UNLOCK xSemaphoreGive(robot_data_semaphore);}else{ESP_LOGE("FSM", "Failed to acquire robot data semaphore");}
 extern TimerHandle_t robot_timer;
 
+void robot_init(void);
 void robot_data_clr(void);
 
 #endif

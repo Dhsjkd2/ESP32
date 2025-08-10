@@ -6,7 +6,10 @@
 #error Regenerate this file with the current version of nanopb generator.
 #endif
 
-PB_BIND(CameraData, CameraData, AUTO)
+PB_BIND(UndercarriageCMD, UndercarriageCMD, AUTO)
+
+
+PB_BIND(UndercarriageInfo, UndercarriageInfo, AUTO)
 
 
 

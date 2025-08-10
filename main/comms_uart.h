@@ -39,9 +39,17 @@
     #define BAUD_RATE_CAM 115200
 #endif
 
+#define UART_MAX_LOCK_TIME pdMS_TO_TICKS(250)
+#define UART_LOCK   if(xSemaphoreTake(xUartMutex, UART_MAX_LOCK_TIME)){
+#define UART_UNLOCK xSemaphoreGive(xUartMutex);}else{ESP_LOGE("UART", "Cannot acquire camera data sem...");}
+
+// message type
+
 //NEED THE PBs!
 extern SemaphoreHandle_t xUartMutex;
-extern CameraData Camera_Data;
+extern SemaphoreHandle_t xCameraTaskMain;
+extern UndercarriageCMD Camera_CMD;
+extern UndercarriageInfo Camera_data_packet;
 
 
 esp_err_t camera_comms_init(void); // set the comm pins + config the driver
