@@ -19,6 +19,7 @@
 #include "freertos/task.h"
 #include "utils.h"
 #include "statedefs.h"
+#include "comms_i2c.h"
 
 // defines
 // move motors
@@ -55,6 +56,7 @@
 #define RADTODEG 180.0f/M_PI
 #define PLACEHOLDER NULL
 #define MOTORS_BRAKE speeds_clr();
+#define MOTOR_BRAKE_DIR -1.0f
 #define MAP(IN_LOW, IN_HIGH, OUT_LOW, OUT_HIGH, VAL) ((((VAL-IN_LOW) * (OUT_HIGH-OUT_LOW)) / ((IN_HIGH-IN_LOW))) + OUT_LOW)
 #define CORRECTION_RATE 0.7
 #define M_ANGLE 35

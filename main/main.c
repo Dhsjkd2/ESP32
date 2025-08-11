@@ -31,10 +31,14 @@ static void main_task(void* pParameters){
     // init data struct
     robot_init();
     // init bno055
-    float yaw = 0.0f;
+    float yaw_offset = 0.0f;
+    float yaw_raw = 0.0f;
+    float true_yaw = 0.0f;
     bno_comms_init(BNO055_PORT);
     struct bno055_t config_settings = {0};
     init_bno055(&config_settings);
+    // determine initial offset
+    bno055_convert_float_euler_h_deg(&yaw_offset);
 
     motors_init();
     MOTORS_OFF
@@ -49,16 +53,17 @@ static void main_task(void* pParameters){
     for(;;){
         // reset wdt
         esp_task_wdt_reset();
-        // update yaw
-        bno055_convert_float_euler_h_deg(&yaw);
-
+        // update yaw + with offset
+        bno055_convert_float_euler_h_deg(&yaw_raw);
+        true_yaw = fmodf(yaw_raw - yaw_offset, 360.0f);
         // populate camera data struct
         uint8_t camera_data_buf[CAMERA_BUFFER_SIZE_TX] = {0};
-        Camera_data_packet.yaw = yaw;
         RD_LOCK
+        current_robot.yaw = true_yaw;
         Camera_data_packet.button_states = current_robot.buttons_mask;
         Camera_data_packet.line_dir = current_robot.line_dir;
         Camera_data_packet.line_dist = current_robot.line_dist;
+        Camera_data_packet.yaw = current_robot.yaw;
         RD_UNLOCK
         pb_ostream_t camera_data_stream = pb_ostream_from_buffer(camera_data_buf, CAMERA_BUFFER_SIZE_TX);
         if(!pb_encode(&camera_data_stream, UndercarriageInfo_fields, &Camera_data_packet)){
@@ -81,12 +86,12 @@ static void main_task(void* pParameters){
             if(!current_robot.running){
                 // stop motors
                 MOTORS_OFF
-            }else if(current_robot.robot_move_dir == -1.0f){
+            }else if(current_robot.robot_move_dir == MOTOR_BRAKE_DIR){
                 MOTORS_BRAKE
-            }else if(current_robot.line_dir == (float) 0xFFFFFFFF){
+            }else if(current_robot.line_dir == LINE_NOT_FOUND){
                 move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
             }else{
-                move_vector(current_robot.x_comp, current_robot.y_comp, yaw, current_robot.control);
+                move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.yaw, current_robot.control);
             }
             RD_UNLOCK
             motors_move();

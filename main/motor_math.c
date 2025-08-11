@@ -167,30 +167,10 @@ void set_pwm_dc(void){
 
 void move_polar(float direction, float pwr, float yaw){
     float speeds_buf[4];
-    // implement
-    direction = fmodf(direction, 360.0f); // make sure 0<=angle<360
-    // for yaw, use the CORRECTION_RATE macro to determine. 
-    if(ISBETWEEN(0, 90, direction)){
-        speeds_buf[0] = pwr * (cosf(55 * DEGTORAD) - tanf(direction * DEGTORAD) * sinf(55 * DEGTORAD)) / (cosf(55 * DEGTORAD) + tanf(direction * DEGTORAD) * sinf(55 * DEGTORAD));
-        speeds_buf[1] = -pwr;
-        speeds_buf[2] = -pwr * (cosf(55 * DEGTORAD) - tanf(direction * DEGTORAD) * sinf(55 * DEGTORAD)) / (cosf(55 * DEGTORAD) + tanf(direction * DEGTORAD) * sinf(55 * DEGTORAD));
-        speeds_buf[3] = pwr;   
-    }else if(ISBETWEEN(90, 180, direction)){
-        speeds_buf[0] = -pwr;
-        speeds_buf[1] = -pwr * (cosf(35 * DEGTORAD) - tanf((direction - 90.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 90.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
-        speeds_buf[2] = pwr;
-        speeds_buf[3] = pwr * (cosf(35 * DEGTORAD) - tanf((direction - 90.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 90.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
-    }else if(ISBETWEEN(180, 270, direction)){
-        speeds_buf[0] = -pwr * (cosf(35 * DEGTORAD) - tanf((direction - 180.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 180.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
-        speeds_buf[1] = pwr;
-        speeds_buf[2] = pwr * (cosf(35 * DEGTORAD) - tanf((direction - 180.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 180.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
-        speeds_buf[3] = -pwr;
-    }else if(ISBETWEEN(270, 360, direction)){
-        speeds_buf[0] = pwr;
-        speeds_buf[1] = pwr * (cosf(35 * DEGTORAD) - tanf((direction - 270.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 270.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
-        speeds_buf[2] = -pwr;
-        speeds_buf[3] = -pwr * (cosf(35 * DEGTORAD) - tanf((direction - 270.0f) * DEGTORAD) * sinf(35 * DEGTORAD)) / (cosf(35 * DEGTORAD) + tanf((direction - 270.0f) * DEGTORAD) * sinf(35 * DEGTORAD));
-    }
+    speeds_buf[0] = pwr * sinf(direction - 35);
+    speeds_buf[1] = pwr * sinf(direction - 145);
+    speeds_buf[2] = pwr * sinf(direction + 145);
+    speeds_buf[3] = pwr * sinf(direction + 35);
     // apply the yaw correction
     for(int i = 0; i < 4; i++){
         speeds_buf[i] += yaw * CORRECTION_RATE;
@@ -214,7 +194,7 @@ void move_vector(float x, float y, float yaw, bool lctrl){
     // simple P controller for the yaw
     // need to adjust the constant
     RD_LOCK
-    if(lctrl && !(current_robot.line_dir == (float) 0xFFFFFFFF)){
+    if(lctrl && !(current_robot.line_dir == LINE_NOT_FOUND)){
         // apply line avoidance
         float theta_rad = -current_robot.line_dir * DEGTORAD;
         float vx = cosf(theta_rad), vy = sinf(theta_rad);

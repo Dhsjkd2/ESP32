@@ -50,6 +50,7 @@ extern SemaphoreHandle_t xLineMutex;
 #define PICO_PACKET_SIZE_MAX 8
 #define SLAVE_PACKET_EMPTY 0xFF
 #define BUTTONS_SAMPLE_CNT 4
+#define LINE_NOT_FOUND -1.0f
 
 // type-defs
 typedef struct {
