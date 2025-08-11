@@ -112,7 +112,9 @@ static void xMainI2CTask(void* pParameters){
             result = (~mask_1) | (~mask_0 >> 2) && (MASK_LAST_BITS);
             RD_LOCK
             if(result != pRobotData->buttons_mask){
+                #ifdef I2C_MASTER_DEBUG
                 ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
+                #endif
             }
             pRobotData->buttons_mask = result;
             RD_UNLOCK
@@ -136,8 +138,10 @@ static void xMainI2CTask(void* pParameters){
         }
         RD_UNLOCK
         if(dts){
+            #ifdef I2C_MASTER_DEBUG
             ESP_LOGI(TAG, "Sending data to sensor...");
             ESP_LOG_BUFFER_HEX_LEVEL(TAG, &data[0], PICO_PACKET_SIZE_MAX, ESP_LOG_INFO);
+            #endif
             pico_write(&data[0], PICO_PACKET_SIZE_MAX);
         }
         
@@ -155,6 +159,12 @@ static void xMainI2CTask(void* pParameters){
             RD_LOCK
             memcpy(&(pRobotData->line_dir), &line_data[0], sizeof(float));
             memcpy(&(pRobotData->line_dist), &line_data[PICO_PACKET_SIZE_MAX / 2], sizeof(float));
+            #ifdef I2C_MASTER_DEBUG
+            if(!(pRobotData->line_dir == LINE_NOT_FOUND || pRobotData->line_dist == LINE_NOT_FOUND)){
+                // only log if the line is actually found
+                ESP_LOGI(TAG, "Line sensor data: dir: %f, dist: %f", pRobotData->line_dir, pRobotData->line_dist);
+            }
+            #endif
             RD_UNLOCK
         }
         /* -- End main logic -- */
