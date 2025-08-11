@@ -27,7 +27,7 @@ typedef struct {
     // buttons
     uint8_t buttons_mask;
     // leds
-    uint32_t desired_colour
+    uint32_t desired_colour;
 } current_data_robot_t;
 
 
@@ -36,6 +36,7 @@ extern SemaphoreHandle_t robot_data_semaphore;
 #define MAX_ROBOT_SEM_TIMEOUT_MS 100
 #define RD_LOCK if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
 #define RD_UNLOCK xSemaphoreGive(robot_data_semaphore);}else{ESP_LOGE("FSM", "Failed to acquire robot data semaphore");}
+#define ROBOT_STRUCT_INIT_DEFAULT {false, false, 0.0f, 0.0f, false, {0, 0}, 0.0f, 0.0f, 0.0f, 0.0f, false, false, false, 0.0f, 0xFF, 0xFFFFFFFF}
 extern TimerHandle_t robot_timer;
 
 void robot_init(void);

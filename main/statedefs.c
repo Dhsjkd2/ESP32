@@ -1,11 +1,10 @@
 #include "statedefs.h"
 #include "statemachine.h"
 
-current_data_robot_t current_robot = {0};
+current_data_robot_t current_robot = ROBOT_STRUCT_INIT_DEFAULT;
 SemaphoreHandle_t robot_data_semaphore = NULL;
 
 void robot_init(void){
-    // create data semaphore
     robot_data_semaphore = xSemaphoreCreateMutex();
     xSemaphoreGive(robot_data_semaphore);
 }

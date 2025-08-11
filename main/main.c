@@ -18,7 +18,7 @@
 #define MOTORS_OFF gpio_set_level(GPIO_NUM_39, 0);
 #define MOTORS_ON  gpio_set_level(GPIO_NUM_39, 1);
 
-//#define FAST_MODE // for the BNO fast mode (400khz)
+#define FAST_MODE // for the BNO fast mode (400khz)
 
 // static + const variables
 

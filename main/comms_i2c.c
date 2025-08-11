@@ -78,6 +78,8 @@ static void get_button_states(uint8_t* button_mask) {
 }
 
 static void xMainI2CTask(void* pParameters){
+    // task tag
+    const char* TAG = "Main I2C Task";
     esp_task_wdt_add(NULL);
     // counter
     uint8_t loop_counter = 0;
@@ -90,7 +92,6 @@ static void xMainI2CTask(void* pParameters){
     uint8_t line_data_checksum = 0;
     uint8_t line_data[PICO_PACKET_SIZE_MAX];
     uint8_t calculated_checksum = 0;
-    uint8_t data[] = {0xFF, 0xFF, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00};
     for(;;){
         // reset wdt
         esp_task_wdt_reset();
@@ -100,51 +101,49 @@ static void xMainI2CTask(void* pParameters){
         line_data_checksum = 0;
 
         if(!(loop_counter)){
-            /*
             // Every 4 iterations, sample the buttons (otherwise will take too much time)
             drive_outputs(0x00);
             vTaskDelay(pdMS_TO_TICKS(1));
             get_button_states(&mask_0);
             drive_outputs(0x01);
-            vTaskDelay(pdMS_TO_TICKS(1));
             get_button_states(&mask_1);
             drive_outputs(0x02);
-            vTaskDelay(pdMS_TO_TICKS(1));
-            result = (mask_1) | (mask_0 >> 2);
+            // Need to actually invert the masks, as 0 means pressed and 1 means not pressed
+            result = (~mask_1) | (~mask_0 >> 2) && (MASK_LAST_BITS);
             RD_LOCK
+            if(result != pRobotData->buttons_mask){
+                ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
+            }
             pRobotData->buttons_mask = result;
             RD_UNLOCK
-            vTaskDelay(pdMS_TO_TICKS(5));
-            */
         }
-        /*
+        // check if the Pi wants to change the line sensor settings (colour, threshold, etc.)
+        uint8_t data[PICO_PACKET_SIZE_MAX] = {0};
+        bool dts = false;
         RD_LOCK
-        if(current_robot.desired_colour != 0xFFFFFFF){
+        // To-do: implement ability to change line threshold too (gotta add to PBs though)
+        if(current_robot.desired_colour != (uint32_t) LINE_NO_COLOUR){
             // If Pi commands the line sensor to be re-configured
             // Pre-defined tuned settings stored on the line sensor
-            uint8_t data[] = {
-                (uint8_t) (current_robot.desired_colour) & 0xFF,
-                (uint8_t) (current_robot.desired_colour >> 8) & 0xFF,
-                (uint8_t) (current_robot.desired_colour >> 16) & 0xFF,
-                (uint8_t) (current_robot.desired_colour >> 24) & 0xFF,
-                0x00,
-                0x00,
-                0x00,
-                0x00
-            };
-            pico_write(&data[0], PICO_PACKET_SIZE_MAX);
+            memcpy(&data[0], &current_robot.desired_colour, sizeof(uint32_t));
+            memset(&data[4], 0xFF, PICO_PACKET_SIZE_MAX - sizeof(uint32_t)); // zero the rest of the data
+            dts = true; // data to send
         }
         RD_UNLOCK
-        */
+        if(dts){
+            ESP_LOGI(TAG, "Sending data to sensor...");
+            ESP_LOG_BUFFER_HEX_LEVEL(TAG, &data[0], PICO_PACKET_SIZE_MAX, ESP_LOG_INFO);
+            pico_write(&data[0], PICO_PACKET_SIZE_MAX);
+        }
+        
         /* -- Main logic -- */
         
         // read line sensor
-        pico_write(&data[0], PICO_PACKET_SIZE_MAX); // TX test
         pico_read(&line_data[0], &line_data_checksum, PICO_PACKET_SIZE_MAX); // max size doesn't include checksum
         calculated_checksum = crc8f(0x00, PICO_PACKET_SIZE_MAX, &line_data[0]);
         if(calculated_checksum != line_data_checksum){
             memset(&line_data, 0, PICO_PACKET_SIZE_MAX);
-            ESP_LOGE("Main I2C Task", "Checksums don't match... Calculated: 0x%02x. Got: 0x%02x", calculated_checksum, line_data_checksum);
+            ESP_LOGE(TAG, "Checksums don't match... Calculated: 0x%02x. Got: 0x%02x", calculated_checksum, line_data_checksum);
             continue; // keep reading if it fails as this is arguably more important
         }else{
             // if checksum test passes, send data
@@ -248,11 +247,13 @@ void I2C_comms_init(){
 
     ESP_ERROR_CHECK(i2c_master_bus_add_device(master_bus_handle, &TCA_config, &TCA_handle));
     uint8_t TCA_ADDR_W = TCA9534_ADDR << 1 | WRITE;
+    uint8_t config_reg_port = TCA9534_REGISTER_CONFIGURATION;
     uint8_t config_all_inputs = 0xFC;
     // Configure everything as input except the rows
     i2c_operation_job_t TCA_init[] = {
         {.command = I2C_MASTER_CMD_START},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &TCA_ADDR_W, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &config_reg_port, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &config_all_inputs, .total_bytes = 1}},
         {.command = I2C_MASTER_CMD_STOP},
     };

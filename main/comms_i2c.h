@@ -51,6 +51,8 @@ extern SemaphoreHandle_t xLineMutex;
 #define SLAVE_PACKET_EMPTY 0xFF
 #define BUTTONS_SAMPLE_CNT 4
 #define LINE_NOT_FOUND -1.0f
+#define LINE_NO_COLOUR 0xFFFFFFFF
+#define LINE_NO_THRESHOLD -1.0f
 
 // type-defs
 typedef struct {
