@@ -119,6 +119,7 @@ static void xMainI2CTask(void* pParameters){
         }
         // check if the Pi wants to change the line sensor settings (colour, threshold, etc.)
         uint8_t data[PICO_PACKET_SIZE_MAX] = {0};
+        memset(&data[4], 0xFF, PICO_PACKET_SIZE_MAX); // zero the full data buffer
         bool dts = false;
         RD_LOCK
         // To-do: implement ability to change line threshold too (gotta add to PBs though)
@@ -126,7 +127,11 @@ static void xMainI2CTask(void* pParameters){
             // If Pi commands the line sensor to be re-configured
             // Pre-defined tuned settings stored on the line sensor
             memcpy(&data[0], &current_robot.desired_colour, sizeof(uint32_t));
-            memset(&data[4], 0xFF, PICO_PACKET_SIZE_MAX - sizeof(uint32_t)); // zero the rest of the data
+            dts = true; // data to send
+        }
+        if(current_robot.desired_threshold != LINE_NO_THRESHOLD){
+            // If Pi commands the line sensor to be re-configured
+            memcpy(&data[4], &current_robot.desired_threshold, sizeof(float));
             dts = true; // data to send
         }
         RD_UNLOCK

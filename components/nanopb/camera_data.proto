@@ -31,6 +31,7 @@ message UndercarriageCMD {
     float y_comp = 5;
     bool control = 6;
     bool stop = 7; // stop the motors
+    float desired_line_threshold = 8; // -1.0f if not needed, otherwise the threshold to set for the line sensor
 }
 
 message UndercarriageInfo {
