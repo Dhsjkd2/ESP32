@@ -136,6 +136,7 @@ static void xMainI2CTask(void* pParameters){
             memcpy(&data[4], &current_robot.desired_threshold, sizeof(float));
             dts = true; // data to send
         }
+        // clear the data
         RD_UNLOCK
         if(dts){
             #ifdef I2C_MASTER_DEBUG
@@ -287,7 +288,7 @@ void I2C_comms_init(){
     ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
     // create the FreeRTOS task
     const char * NameTask = "I2C Main";
-    xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 2, NULL);
+    //xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 1, NULL);
     if(ret != ESP_OK){
         ESP_LOGE("I2C Master", "Comms init failed");
     }else{

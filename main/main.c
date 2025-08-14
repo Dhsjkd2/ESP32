@@ -28,6 +28,7 @@ inline void enable_motors(void);
 inline void disable_motors(void);
 
 static void main_task(void* pParameters){
+    const char* TAG = "Main Task";
     // init data struct
     robot_init();
     // init bno055
@@ -48,53 +49,63 @@ static void main_task(void* pParameters){
     I2C_comms_init();
     // init dribbler
     dribbler_init();
-
+    // timer
+    int64_t begin = 0;
+    int64_t end = 0;
+    // watchdog
     esp_task_wdt_add(NULL);
+    MOTORS_ON
     for(;;){
         // reset wdt
         esp_task_wdt_reset();
         // update yaw + with offset
         bno055_convert_float_euler_h_deg(&yaw_raw);
         true_yaw = fmodf(yaw_raw - yaw_offset, 360.0f);
-        // populate camera data struct
-        uint8_t camera_data_buf[CAMERA_BUFFER_SIZE_TX] = {0};
-        RD_LOCK
-        current_robot.yaw = true_yaw;
-        Camera_data_packet.button_states = current_robot.buttons_mask;
-        Camera_data_packet.line_dir = current_robot.line_dir;
-        Camera_data_packet.line_dist = current_robot.line_dist;
-        Camera_data_packet.yaw = current_robot.yaw;
-        RD_UNLOCK
-        pb_ostream_t camera_data_stream = pb_ostream_from_buffer(camera_data_buf, CAMERA_BUFFER_SIZE_TX);
-        if(!pb_encode(&camera_data_stream, UndercarriageInfo_fields, &Camera_data_packet)){
-            ESP_LOGE("Main", "Cannot encode data...");
-        }
-        camera_write(&camera_data_buf[0], camera_data_stream.bytes_written);
-        // take camera command and find move dir
+        move_polar(90.0f, 1.0f, true_yaw);
+        motors_move();
+        
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
             // wait for valid camera data
-            RD_LOCK
-            UART_LOCK
-            current_robot.robot_move_dir = Camera_CMD.move_dir;
-            current_robot.robot_move_pwr = Camera_CMD.move_pwr;
-            current_robot.control = Camera_CMD.control;
-            current_robot.running = Camera_CMD.stop;
-            UART_UNLOCK
-            ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
-            // determine which method to use
-            MOTORS_ON
-            if(!current_robot.running){
-                // stop motors
-                MOTORS_OFF
-            }else if(current_robot.robot_move_dir == MOTOR_BRAKE_DIR){
-                MOTORS_BRAKE
-            }else if(current_robot.line_dir == LINE_NOT_FOUND){
-                move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
-            }else{
-                move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.yaw, current_robot.control);
-            }
-            RD_UNLOCK
+            if(xSemaphoreTake(xUartMutex, pdMS_TO_TICKS(500)) && xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
+                // populate camera data struct
+                uint8_t camera_data_buf[CAMERA_BUFFER_SIZE_TX] = {0};
+                current_robot.yaw = true_yaw;
+                Camera_data_packet.button_states = current_robot.buttons_mask;
+                Camera_data_packet.line_dir = current_robot.line_dir;
+                Camera_data_packet.line_dist = current_robot.line_dist;
+                Camera_data_packet.yaw = current_robot.yaw;
+                pb_ostream_t camera_data_stream = pb_ostream_from_buffer(camera_data_buf, CAMERA_BUFFER_SIZE_TX);
+                if(!pb_encode(&camera_data_stream, UndercarriageInfo_fields, &Camera_data_packet)){
+                    ESP_LOGE("Main", "Cannot encode data...");
+                }
+                camera_write(&camera_data_buf[0], camera_data_stream.bytes_written);
+                // now read the data from the camera
+                current_robot.desired_colour = Camera_CMD.desired_colour;
+                current_robot.robot_move_dir = Camera_CMD.move_dir;
+                current_robot.robot_move_pwr = Camera_CMD.move_pwr;
+                current_robot.x_comp = Camera_CMD.x_comp;
+                current_robot.y_comp = Camera_CMD.y_comp;
+                current_robot.control = Camera_CMD.control;
+                current_robot.running = Camera_CMD.running;
+                current_robot.desired_threshold = Camera_CMD.desired_threshold;
+                ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
+                // determine which method to use
+                MOTORS_ON
+                if(!current_robot.running){
+                    // stop motors
+                    MOTORS_OFF
+                }else if(current_robot.robot_move_dir == MOTOR_BRAKE_DIR){
+                    MOTORS_BRAKE
+                }else if(current_robot.line_dir == LINE_NOT_FOUND){
+                    move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.yaw);
+                }else{
+                    move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.yaw, current_robot.control);
+                }
+                xSemaphoreGive(robot_data_semaphore);
+                xSemaphoreGive(xUartMutex);
+            } 
             motors_move();
+            vTaskDelay(pdMS_TO_TICKS(10)); 
         }
     }
 }

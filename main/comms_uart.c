@@ -74,6 +74,7 @@ static void xCameraTask(void* pParameters){
     for(;;){
         // packet [start][len][PB][crc][end]
         esp_task_wdt_reset();
+        start_byte = 0;
         uart_read_bytes(CAMERA_UART_CHANNEL, &start_byte, 1, pdMS_TO_TICKS(500));
         
         if(start_byte != 0xAA){
@@ -81,12 +82,18 @@ static void xCameraTask(void* pParameters){
         }
         
         // read the size of the packet
-        uint8_t pb_len_buff;
+        uint8_t pb_len_buff = 0;
         
         uart_read_bytes(CAMERA_UART_CHANNEL, &pb_len_buff, 1, pdMS_TO_TICKS(150));
+        ESP_LOGI(TAG, "Detected PB packet len: %d", pb_len_buff);
+        if(pb_len_buff == 0){
+            ESP_LOGE(TAG, "Invalid PB packet length: %d", pb_len_buff);
+            continue;
+        }
 
         uint8_t data[pb_len_buff];
         uart_read_bytes(CAMERA_UART_CHANNEL, &data[0], pb_len_buff, pdMS_TO_TICKS(50));
+        ESP_LOG_BUFFER_HEXDUMP(TAG, data, pb_len_buff, ESP_LOG_DEBUG);
 
         uint8_t checksum = 0;
         uart_read_bytes(CAMERA_UART_CHANNEL, &checksum, 1, pdMS_TO_TICKS(250));
@@ -109,8 +116,8 @@ static void xCameraTask(void* pParameters){
                 continue;
             }
             #if defined(CAMMS_DEBUG)
-                ESP_LOGE(TAG, "Decoded data: PB len: %d, Ball found: %s", Pb_len, Camera_Data.found == true ? "True" : "False");
-                ESP_LOG_BUFFER_HEXDUMP(TAG, dest, pb_len_buff, ESP_LOG_INFO);
+                //ESP_LOGE(TAG, "Decoded data: PB len: %d, Ball found: %s", Pb_len, Camera_Data.found == true ? "True" : "False");
+                ESP_LOG_BUFFER_HEXDUMP(TAG, data, pb_len_buff, ESP_LOG_INFO);
                 
             #endif
             xSemaphoreGive(xUartMutex); // return the mutex
@@ -166,8 +173,6 @@ esp_err_t camera_comms_init(void){
     const char * camera_routine_name = "CAMERA_RX";
     // const char * camera_tx = "CAMERA_TX";
     xTaskCreate(xCameraTask, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 1, NULL);
-    //xTaskCreate(basic_rx_test, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 1, NULL);
-    //xTaskCreate(basic_tx_test, camera_tx, 4096, NULL, configMAX_PRIORITIES - 2, NULL);
     return ret;
 }
 // 
@@ -176,9 +181,9 @@ void camera_write(uint8_t* data, int cnt){
         ESP_LOGE("Camera TX", "Max message size is 255 bytes!");
         return;
     }
-    char header[] = {'0xAA', (char) cnt};
-    uint8_t checksum = crc8f(0x00, cnt, data);
-    char end_payload[] = {checksum, '0x0A'};
+    char header[] = {0xAA, (char) cnt};
+    char checksum = crc8f(0x00, cnt, data);
+    char end_payload[] = {checksum, 0x0A};
 
     uart_write_bytes(CAMERA_UART_CHANNEL, header, 2 * sizeof(char));
     uart_write_bytes(CAMERA_UART_CHANNEL, (char*) data, cnt);

@@ -12,7 +12,7 @@
 /* Struct definitions */
 typedef struct _UndercarriageCMD {
     /* colour to set */
-    uint32_t colour_line_sensor; /* 0xFFFFFFFF if not needed */
+    uint32_t desired_colour; /* 0xFFFFFFFF if not needed */
     /* movement direction + yaw control */
     float move_dir; /* 0xFFFFFFFF for brake, doesn't disable motors */
     float move_pwr;
@@ -20,8 +20,8 @@ typedef struct _UndercarriageCMD {
     float x_comp;
     float y_comp;
     bool control;
-    bool stop; /* stop the motors */
-    float desired_line_threshold; /* -1.0f if not needed, otherwise the threshold to set for the line sensor */
+    bool running; /* stop the motors */
+    float desired_threshold; /* -1.0f if not needed, otherwise the threshold to set for the line sensor */
 } UndercarriageCMD;
 
 typedef struct _UndercarriageInfo {
@@ -43,14 +43,14 @@ extern "C" {
 #define UndercarriageInfo_init_zero              {0, 0, 0, 0}
 
 /* Field tags (for use in manual encoding/decoding) */
-#define UndercarriageCMD_colour_line_sensor_tag  1
+#define UndercarriageCMD_desired_colour_tag      1
 #define UndercarriageCMD_move_dir_tag            2
 #define UndercarriageCMD_move_pwr_tag            3
 #define UndercarriageCMD_x_comp_tag              4
 #define UndercarriageCMD_y_comp_tag              5
 #define UndercarriageCMD_control_tag             6
-#define UndercarriageCMD_stop_tag                7
-#define UndercarriageCMD_desired_line_threshold_tag 8
+#define UndercarriageCMD_running_tag             7
+#define UndercarriageCMD_desired_threshold_tag   8
 #define UndercarriageInfo_line_dir_tag           1
 #define UndercarriageInfo_line_dist_tag          2
 #define UndercarriageInfo_yaw_tag                3
@@ -58,14 +58,14 @@ extern "C" {
 
 /* Struct field encoding specification for nanopb */
 #define UndercarriageCMD_FIELDLIST(X, a) \
-X(a, STATIC,   SINGULAR, UINT32,   colour_line_sensor,   1) \
+X(a, STATIC,   SINGULAR, UINT32,   desired_colour,    1) \
 X(a, STATIC,   SINGULAR, FLOAT,    move_dir,          2) \
 X(a, STATIC,   SINGULAR, FLOAT,    move_pwr,          3) \
 X(a, STATIC,   SINGULAR, FLOAT,    x_comp,            4) \
 X(a, STATIC,   SINGULAR, FLOAT,    y_comp,            5) \
 X(a, STATIC,   SINGULAR, BOOL,     control,           6) \
-X(a, STATIC,   SINGULAR, BOOL,     stop,              7) \
-X(a, STATIC,   SINGULAR, FLOAT,    desired_line_threshold,   8)
+X(a, STATIC,   SINGULAR, BOOL,     running,           7) \
+X(a, STATIC,   SINGULAR, FLOAT,    desired_threshold,   8)
 #define UndercarriageCMD_CALLBACK NULL
 #define UndercarriageCMD_DEFAULT NULL
 

@@ -53,7 +53,7 @@ extern SemaphoreHandle_t xLineMutex;
 #define LINE_NOT_FOUND -1.0f
 #define LINE_NO_COLOUR 0xFFFFFFFF
 #define LINE_NO_THRESHOLD -1.0f
-#define I2C_MASTER_DEBUG // for debug mode (can be commented out later when done testing)
+//#define I2C_MASTER_DEBUG // for debug mode (can be commented out later when done testing)
 
 // type-defs
 typedef struct {

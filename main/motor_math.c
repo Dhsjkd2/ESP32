@@ -148,9 +148,10 @@ void motors_init(){
     mtr_rst.intr_type = GPIO_INTR_DISABLE;
     mtr_rst.mode = GPIO_MODE_OUTPUT;
     mtr_rst.pin_bit_mask = 1ULL << 39;
-    mtr_rst.pull_down_en = 0;
+    mtr_rst.pull_down_en = GPIO_PULLDOWN_ENABLE;
     mtr_rst.pull_up_en = 0;
     gpio_config(&mtr_rst);
+    gpio_set_level(GPIO_NUM_39, 0); // set to low (motors off)
 
 }
 
@@ -159,18 +160,20 @@ void motors_move(){
 }
 
 void set_pwm_dc(void){
-    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motora_cmpr, (uint32_t) ((speeds[0])*PERIOD_TICKS/100)));
-    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorb_cmpr, (uint32_t) ((speeds[1])*PERIOD_TICKS/100)));
-    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorc_cmpr, (uint32_t) ((speeds[2])*PERIOD_TICKS/100)));
-    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motord_cmpr, (uint32_t) ((speeds[3])*PERIOD_TICKS/100)));
+    ESP_LOGI("PWM check", "Motors: %f, %f, %f, %f", speeds[0], speeds[1], speeds[2], speeds[3]);
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motora_cmpr, (uint32_t) ((speeds[0])*PERIOD_TICKS)));
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorb_cmpr, (uint32_t) ((speeds[1])*PERIOD_TICKS)));
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorc_cmpr, (uint32_t) ((speeds[2])*PERIOD_TICKS)));
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motord_cmpr, (uint32_t) ((speeds[3])*PERIOD_TICKS)));
 }
 
 void move_polar(float direction, float pwr, float yaw){
+    ESP_LOGI("Motors", "Chose move polar");
     float speeds_buf[4];
-    speeds_buf[0] = pwr * sinf(direction - 35);
-    speeds_buf[1] = pwr * sinf(direction - 145);
-    speeds_buf[2] = pwr * sinf(direction + 145);
-    speeds_buf[3] = pwr * sinf(direction + 35);
+    speeds_buf[0] = pwr * sinf((direction - 35.0f) * DEGTORAD);
+    speeds_buf[1] = pwr * sinf((direction - 145.0f) * DEGTORAD);
+    speeds_buf[2] = pwr * sinf((direction + 145.0f) * DEGTORAD);
+    speeds_buf[3] = pwr * sinf((direction + 35.0f) * DEGTORAD);
     // apply the yaw correction
     for(int i = 0; i < 4; i++){
         speeds_buf[i] += yaw * CORRECTION_RATE;
@@ -179,21 +182,15 @@ void move_polar(float direction, float pwr, float yaw){
     float scale = 1 / max_in_arr(&speeds_buf[0], sizeof(speeds_buf)/sizeof(float));
     for(int i = 0; i < 4; i++){
         speeds_buf[i] *= scale;
-        if(speeds_buf[i] < 0){
-            speeds_buf[i] = MAP(-1, 0, 0.5, 0, speeds_buf[i]);
-        }else if(speeds_buf[i] > 0){
-            speeds_buf[i] = MAP(0, 1, 0.5, 1, speeds_buf[i]);
-        }else{
-            speeds_buf[i] = 0.5f; // if speed is 0, set to 50% duty cycle (brake)
-        }
+        speeds_buf[i] = 0.5f + 0.5f * speeds_buf[i]; // scale to 50% duty cycle
     }
-    memcpy(&speeds_buf[0], &speeds, sizeof(speeds_buf)/sizeof(float));
+    ESP_LOGI("Move polar", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
+    memcpy(&speeds[0], &speeds_buf[0], sizeof(speeds_buf));
 }
 void move_vector(float x, float y, float yaw, bool lctrl){
     float speeds_buf[4];
     // simple P controller for the yaw
     // need to adjust the constant
-    RD_LOCK
     if(lctrl && !(current_robot.line_dir == LINE_NOT_FOUND)){
         // apply line avoidance
         float theta_rad = -current_robot.line_dir * DEGTORAD;
@@ -204,25 +201,19 @@ void move_vector(float x, float y, float yaw, bool lctrl){
         x *= dot;
         y *= dot;
     }
-    RD_UNLOCK
-    speeds_buf[0] = x * -cosf(35.0f * DEGTORAD) + y * sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
-    speeds_buf[1] = x * -cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
-    speeds_buf[2] = x * cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
-    speeds_buf[3] = x * cosf(35.0f * DEGTORAD) + y * sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
+    speeds_buf[0] = x * cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
+    speeds_buf[1] = x * cosf(35.0f * DEGTORAD) + y * sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
+    speeds_buf[2] = x * -cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
+    speeds_buf[3] = x * -cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
 
     // scale the speeds so they do not exceed max duty cycle (1.0f)
     float scale = 1 / max_in_arr(&speeds_buf[0], sizeof(speeds_buf)/sizeof(float));
     for(int i = 0; i < 4; i++){
         speeds_buf[i] *= scale;
-        if(speeds_buf[i] < 0){
-            speeds_buf[i] = MAP(-1, 0, 0.5, 0, speeds_buf[i]);
-        }else if(speeds_buf[i] > 0){
-            speeds_buf[i] = MAP(0, 1, 0.5, 1, speeds_buf[i]);
-        }else{
-            speeds_buf[i] = 0.5f; // if speed is 0, set to 50% duty cycle (brake)
-        }
+        speeds_buf[i] = 0.5f + 0.5f * speeds_buf[i]; // scale to 50% duty cycle
     }
-    memcpy(&speeds_buf[0], &speeds, sizeof(speeds_buf)/sizeof(float));
+    ESP_LOGI("Move vector", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
+    memcpy(&speeds[0], &speeds_buf[0], sizeof(speeds_buf));
 }
 void control(float* speedsBuffer, size_t size){
 
@@ -294,8 +285,11 @@ void speeds_clr(void){
     // clear the speeds array
     memset(&speeds, 0, sizeof(speeds));
     // set the speeds to 50% duty cycle (brake)
+    // apply yaw correction too
+    float current_yaw = 0.0f;
+    current_yaw = current_robot.yaw;
     for(int i = 0; i < 4; i++){
-        speeds[i] = 0.5f;
+        speeds[i] = 0.5 + MAP(-1, 1, 0, 1, current_yaw * CORRECTION_RATE);
     }
     set_pwm_dc(); // update the PWM signals
 }

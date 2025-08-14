@@ -5,8 +5,9 @@
 float max_in_arr(float* pX, size_t size){
     float max = 0;
     for(int i = 0; i < size; i++){
-        if(*(pX+i) > max){
-            max = *(pX + i);
+        float val = fabsf(*(pX + i));
+        if(val > max){
+            max = val;
         }
     }
     return max;

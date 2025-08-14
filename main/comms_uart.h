@@ -27,10 +27,13 @@
 #define CAMERA_BUFFER_SIZE_RX 256 // placeholder
 #define CAMERA_BUFFER_SIZE_TX CAMERA_BUFFER_SIZE_RX
 #define QUEUE_SIZE 5
+#define CAMMS_DEBUG
 
-
-
-
+// cool macros
+#define COPY_IF_FOUND(field) \
+    if(Camera_CMD.has_##field){ \
+        current_robot.field = Camera_CMD.field; \
+    }
 
 #if defined(FASTMODE)
     #warning Using 460800 baud rate for the camera, glitches more prone
