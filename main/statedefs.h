@@ -44,5 +44,6 @@ extern TimerHandle_t robot_timer;
 
 void robot_init(void);
 void robot_data_clr(void);
+void robot_master_timer_init(void);
 
 #endif

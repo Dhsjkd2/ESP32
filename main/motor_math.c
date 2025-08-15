@@ -152,7 +152,6 @@ void motors_init(){
     mtr_rst.pull_up_en = 0;
     gpio_config(&mtr_rst);
     gpio_set_level(GPIO_NUM_39, 0); // set to low (motors off)
-
 }
 
 void motors_move(){
@@ -160,7 +159,7 @@ void motors_move(){
 }
 
 void set_pwm_dc(void){
-    ESP_LOGI("PWM check", "Motors: %f, %f, %f, %f", speeds[0], speeds[1], speeds[2], speeds[3]);
+    //ESP_LOGI("PWM check", "Motors: %f, %f, %f, %f", speeds[0], speeds[1], speeds[2], speeds[3]);
     ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motora_cmpr, (uint32_t) ((speeds[0])*PERIOD_TICKS)));
     ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorb_cmpr, (uint32_t) ((speeds[1])*PERIOD_TICKS)));
     ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motorc_cmpr, (uint32_t) ((speeds[2])*PERIOD_TICKS)));
@@ -184,7 +183,7 @@ void move_polar(float direction, float pwr, float yaw){
         speeds_buf[i] *= scale;
         speeds_buf[i] = 0.5f + 0.5f * speeds_buf[i]; // scale to 50% duty cycle
     }
-    ESP_LOGI("Move polar", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
+    //ESP_LOGI("Move polar", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
     memcpy(&speeds[0], &speeds_buf[0], sizeof(speeds_buf));
 }
 void move_vector(float x, float y, float yaw, bool lctrl){
@@ -201,18 +200,23 @@ void move_vector(float x, float y, float yaw, bool lctrl){
         x *= dot;
         y *= dot;
     }
+    speeds_buf[0] = x - y + yaw * CORRECTION_RATE; 
+    speeds_buf[1] = x + y + yaw * CORRECTION_RATE;
+    speeds_buf[2] = -x + y + yaw * CORRECTION_RATE;
+    speeds_buf[3] = -x - y + yaw * CORRECTION_RATE;
+    /*
     speeds_buf[0] = x * cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
     speeds_buf[1] = x * cosf(35.0f * DEGTORAD) + y * sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
-    speeds_buf[2] = x * -cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
+    speeds_buf[2] = x * -cosf(35.0f * DEGTORAD) + y * sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
     speeds_buf[3] = x * -cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
-
+    */
     // scale the speeds so they do not exceed max duty cycle (1.0f)
     float scale = 1 / max_in_arr(&speeds_buf[0], sizeof(speeds_buf)/sizeof(float));
     for(int i = 0; i < 4; i++){
         speeds_buf[i] *= scale;
         speeds_buf[i] = 0.5f + 0.5f * speeds_buf[i]; // scale to 50% duty cycle
     }
-    ESP_LOGI("Move vector", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
+    //ESP_LOGI("Move vector", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
     memcpy(&speeds[0], &speeds_buf[0], sizeof(speeds_buf));
 }
 void control(float* speedsBuffer, size_t size){
@@ -289,7 +293,7 @@ void speeds_clr(void){
     float current_yaw = 0.0f;
     current_yaw = current_robot.yaw;
     for(int i = 0; i < 4; i++){
-        speeds[i] = 0.5 + MAP(-1, 1, 0, 1, current_yaw * CORRECTION_RATE);
+        speeds[i] = 0.5f + 0.5f * current_yaw * CORRECTION_RATE; // 50% duty cycle
     }
     set_pwm_dc(); // update the PWM signals
 }

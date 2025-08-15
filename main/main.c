@@ -11,6 +11,7 @@
 //#include "statemachine.h"
 #include "kicker.h"
 #include "statedefs.h"
+#include "PID.h"
 // defines
 #ifndef CAMMS_DEBUG
     #define CAMMS_DEBUG
@@ -40,6 +41,7 @@ static void main_task(void* pParameters){
     init_bno055(&config_settings);
     // determine initial offset
     bno055_convert_float_euler_h_deg(&yaw_offset);
+    ESP_LOGI(TAG, "Yaw offset: %f", yaw_offset);
 
     motors_init();
     MOTORS_OFF
@@ -54,16 +56,24 @@ static void main_task(void* pParameters){
     int64_t end = 0;
     // watchdog
     esp_task_wdt_add(NULL);
-    MOTORS_ON
+    MOTORS_OFF
+
+    #ifdef SAFE_MODE
+    // add a timer for a camera cmd timeout
+    robot_master_timer_init();
+    #endif
+
     for(;;){
         // reset wdt
         esp_task_wdt_reset();
         // update yaw + with offset
         bno055_convert_float_euler_h_deg(&yaw_raw);
-        true_yaw = fmodf(yaw_raw - yaw_offset, 360.0f);
-        move_polar(90.0f, 1.0f, true_yaw);
-        motors_move();
-        
+        true_yaw = fmodf(yaw_raw - yaw_offset + 360, 360.0f); // prevent negative yaw
+        MOTORS_ON
+        RD_LOCK
+        MOTORS_BRAKE
+        RD_UNLOCK
+        /*
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
             // wait for valid camera data
             if(xSemaphoreTake(xUartMutex, pdMS_TO_TICKS(500)) && xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
@@ -88,7 +98,7 @@ static void main_task(void* pParameters){
                 current_robot.control = Camera_CMD.control;
                 current_robot.running = Camera_CMD.running;
                 current_robot.desired_threshold = Camera_CMD.desired_threshold;
-                ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
+                //ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
                 // determine which method to use
                 MOTORS_ON
                 if(!current_robot.running){
@@ -104,9 +114,9 @@ static void main_task(void* pParameters){
                 xSemaphoreGive(robot_data_semaphore);
                 xSemaphoreGive(xUartMutex);
             } 
-            motors_move();
-            vTaskDelay(pdMS_TO_TICKS(10)); 
+            motors_move(); 
         }
+        */
     }
 }
 
