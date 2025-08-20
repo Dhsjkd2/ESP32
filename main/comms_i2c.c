@@ -92,33 +92,31 @@ static void xMainI2CTask(void* pParameters){
     uint8_t line_data_checksum = 0;
     uint8_t line_data[PICO_PACKET_SIZE_MAX];
     uint8_t calculated_checksum = 0;
-    for(;;){
-        // reset wdt
-        esp_task_wdt_reset();
+    for(;;){        
         // clear stuff
         memset(&line_data[0], 0, PICO_PACKET_SIZE_MAX);
         calculated_checksum = 0;
         line_data_checksum = 0;
 
-        if(!(loop_counter)){
+        //if(!(loop_counter)){
+            //ESP_LOGI(TAG, "Here");
             // Every 4 iterations, sample the buttons (otherwise will take too much time)
+            uint8_t in0 = 0xff, in1 = 0xff;
             drive_outputs(0x00);
             vTaskDelay(pdMS_TO_TICKS(1));
-            get_button_states(&mask_0);
+            get_button_states(&in0);
             drive_outputs(0x01);
-            get_button_states(&mask_1);
+            get_button_states(&in1);
             drive_outputs(0x02);
             // Need to actually invert the masks, as 0 means pressed and 1 means not pressed
-            result = (~mask_1) | (~mask_0 >> 2) && (MASK_LAST_BITS);
+            result = ((((~in1) >> 2) & 0x03) << 2) | (((~in0) >> 2) & 0x03);
             RD_LOCK
             if(result != pRobotData->buttons_mask){
-                #ifdef I2C_MASTER_DEBUG
                 ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
-                #endif
             }
             pRobotData->buttons_mask = result;
             RD_UNLOCK
-        }
+        //}
         // check if the Pi wants to change the line sensor settings (colour, threshold, etc.)
         uint8_t data[PICO_PACKET_SIZE_MAX] = {0};
         memset(&data[4], 0xFF, PICO_PACKET_SIZE_MAX); // zero the full data buffer
@@ -153,7 +151,7 @@ static void xMainI2CTask(void* pParameters){
         calculated_checksum = crc8f(0x00, PICO_PACKET_SIZE_MAX, &line_data[0]);
         if(calculated_checksum != line_data_checksum){
             memset(&line_data, 0, PICO_PACKET_SIZE_MAX);
-            ESP_LOGE(TAG, "Checksums don't match... Calculated: 0x%02x. Got: 0x%02x", calculated_checksum, line_data_checksum);
+            //ESP_LOGE(TAG, "Checksums don't match... Calculated: 0x%02x. Got: 0x%02x", calculated_checksum, line_data_checksum);
             continue; // keep reading if it fails as this is arguably more important
         }else{
             // if checksum test passes, send data
@@ -163,13 +161,15 @@ static void xMainI2CTask(void* pParameters){
             #ifdef I2C_MASTER_DEBUG
             if(!(pRobotData->line_dir == LINE_NOT_FOUND || pRobotData->line_dist == LINE_NOT_FOUND)){
                 // only log if the line is actually found
-                ESP_LOGI(TAG, "Line sensor data: dir: %f, dist: %f", pRobotData->line_dir, pRobotData->line_dist);
+                //ESP_LOGI(TAG, "Line sensor data: dir: %f, dist: %f", pRobotData->line_dir, pRobotData->line_dist);
             }
             #endif
             RD_UNLOCK
         }
         /* -- End main logic -- */
         loop_counter = (loop_counter + 1) % BUTTONS_SAMPLE_CNT;
+        // reset wdt
+        esp_task_wdt_reset();
     }
 }
 
@@ -247,7 +247,7 @@ void I2C_comms_init(){
     // write to the STUSB and configure it
     vTaskDelay(pdMS_TO_TICKS(1));
     if(stusb_state == ESP_OK){
-        stusb_init(STUSB_DPM_SRC_PDO1_0, &PDO_15W[0]); // set first to 15W (5V/3A)
+        stusb_init(STUSB_DPM_SRC_PDO1_0, &PDO_25W[0]); // set first to 15W (5V/3A)
         stusb_init(STUSB_DPM_SRC_PDO2_0, &PDO_25W[0]);
         stusb_init(STUSB_DPM_SRC_PDO3_0, &PDO_25W[0]);
         stusb_init(STUSB_DPM_SRC_PDO4_0, &PDO_25W[0]);
@@ -288,7 +288,7 @@ void I2C_comms_init(){
     ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
     // create the FreeRTOS task
     const char * NameTask = "I2C Main";
-    //xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 1, NULL);
+    xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 3, NULL);
     if(ret != ESP_OK){
         ESP_LOGE("I2C Master", "Comms init failed");
     }else{

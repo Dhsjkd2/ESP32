@@ -1,5 +1,47 @@
 #include "utils.h"
 
+static PID_context_t default_pid = {
+    .kp = 0.7f,
+    .ki = 0.0f,
+    .kd = 0.02f,
+    .differentiator = 0,
+    .integrator = 0,
+    .limMaxInt = 10.0f,
+    .limMinInt = -10.0f,
+    .output = 0.0f,
+    .prev_error = 0.0f,
+    .prev_input = 0.0f,
+    .T = 0.0f,
+    .tau = 0.02f,
+    .outMin = -20.0f,
+    .outMax = 20.0f,
+    // config
+    .p_enabled = true,
+    .i_enabled = false,
+    .d_enabled = false
+};
+
+static PID_context_t goal_pid = {
+    .kp = 0.5f,
+    .ki = 0.01f,
+    .kd = 0.02f,
+    .differentiator = 0,
+    .integrator = 0,
+    .limMaxInt = 10.0f,
+    .limMinInt = -10.0f,
+    .output = 0.0f,
+    .prev_error = 0.0f,
+    .prev_input = 0.0f,
+    .T = 0.0f,
+    .tau = 0.02f,
+    .outMin = -10.0f,
+    .outMax = 10.0f,
+    // config
+    .p_enabled = true,
+    .i_enabled = true,
+    .d_enabled = true
+};
+
 // unfortunately, the c max() function only gives the max of two inputs, meaning we need to implement our own
 // pretty easy fortunately
 float max_in_arr(float* pX, size_t size){
@@ -33,3 +75,29 @@ float orbit(int ball_dir, int radius, int ball_dist){
     }
     return move_dir;
 }
+static float ufmodf(float a, float b){
+    // mathematical modulo with no sign
+    return fmodf(a, b) < 0 ? fmodf(a, b) + b : fmodf(a, b);
+}
+
+float imu_correction(pid_target_t desired_pid_target, float desired_yaw, float input){
+    float yaw_wrapped = ufmodf(ufmodf(input, 360.0f) + 180.0f, 360.0f) - 180.0f; // wrap yaw to -180 to 180
+    float desired_wrapped = ufmodf(ufmodf(desired_yaw, 360.0f) + 180.0f, 360.0f) - 180.0f;
+    float correction;
+    // different PID profiles hard coded (WOW)
+    switch (desired_pid_target){
+        case PID_ENEMY:
+            correction = get_pid(&goal_pid, yaw_wrapped, desired_wrapped);
+            break;
+        case PID_DEFAULT:
+            correction = get_pid(&default_pid, yaw_wrapped, desired_wrapped);
+            break;
+        default:
+            correction = get_pid(&default_pid, yaw_wrapped, desired_wrapped);
+            break;
+    }
+    //correction /= 100.0f;
+    ESP_LOGI("IMU correction", "yaw wrapped: %f desired wrapped: %f correction: %f", yaw_wrapped, desired_yaw, correction);
+    return correction;
+}
+

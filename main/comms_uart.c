@@ -67,7 +67,7 @@ void camera_read(uint8_t* data_buff, size_t size){
 static void xCameraTask(void* pParameters){
     static const char *TAG = "CameraRXTask"; // task name
     esp_task_wdt_add(NULL); // add the current task to the twdt
-    ESP_LOGI(TAG, "Starting camera recieve routine");
+    //ESP_LOGI(TAG, "Starting camera recieve routine");
     uint8_t start_byte = 0;
     uint8_t end_byte = 0;
     
@@ -85,7 +85,7 @@ static void xCameraTask(void* pParameters){
         uint8_t pb_len_buff = 0;
         
         uart_read_bytes(CAMERA_UART_CHANNEL, &pb_len_buff, 1, pdMS_TO_TICKS(150));
-        ESP_LOGI(TAG, "Detected PB packet len: %d", pb_len_buff);
+        //ESP_LOGI(TAG, "Detected PB packet len: %d", pb_len_buff);
         if(pb_len_buff == 0){
             ESP_LOGE(TAG, "Invalid PB packet length: %d", pb_len_buff);
             continue;
@@ -93,7 +93,7 @@ static void xCameraTask(void* pParameters){
 
         uint8_t data[pb_len_buff];
         uart_read_bytes(CAMERA_UART_CHANNEL, &data[0], pb_len_buff, pdMS_TO_TICKS(50));
-        ESP_LOG_BUFFER_HEXDUMP(TAG, data, pb_len_buff, ESP_LOG_DEBUG);
+        //ESP_LOG_BUFFER_HEXDUMP(TAG, data, pb_len_buff, ESP_LOG_DEBUG);
 
         uint8_t checksum = 0;
         uart_read_bytes(CAMERA_UART_CHANNEL, &checksum, 1, pdMS_TO_TICKS(250));
@@ -101,7 +101,7 @@ static void xCameraTask(void* pParameters){
         uint8_t calculated_checksum = crc8f(0x00, pb_len_buff, &data[0]);
 
         if(checksum != calculated_checksum){
-            ESP_LOGE(TAG, "Checksum test failed. Recieved checksum: 0x%02x. Calculated checksum: 0x%02x", checksum, calculated_checksum);
+            //ESP_LOGE(TAG, "Checksum test failed. Recieved checksum: 0x%02x. Calculated checksum: 0x%02x", checksum, calculated_checksum);
             uart_flush_input(CAMERA_UART_CHANNEL);
             continue;
         }
@@ -117,7 +117,7 @@ static void xCameraTask(void* pParameters){
             }
             #if defined(CAMMS_DEBUG)
                 //ESP_LOGE(TAG, "Decoded data: PB len: %d, Ball found: %s", Pb_len, Camera_Data.found == true ? "True" : "False");
-                ESP_LOG_BUFFER_HEXDUMP(TAG, data, pb_len_buff, ESP_LOG_INFO);
+                //ESP_LOG_BUFFER_HEXDUMP(TAG, data, pb_len_buff, ESP_LOG_INFO);
                 
             #endif
             xSemaphoreGive(xUartMutex); // return the mutex
@@ -172,7 +172,7 @@ esp_err_t camera_comms_init(void){
     }
     const char * camera_routine_name = "CAMERA_RX";
     // const char * camera_tx = "CAMERA_TX";
-    xTaskCreate(xCameraTask, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 1, NULL);
+    xTaskCreate(xCameraTask, camera_routine_name, 4096, NULL, configMAX_PRIORITIES - 2, NULL);
     return ret;
 }
 // 

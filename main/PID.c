@@ -10,14 +10,20 @@ void pid_init(PID_context_t* pPID){
     pPID->prev_error = 0.0f;
     pPID->prev_input = 0.0f;
     pPID->output = 0.0f;
+    pPID->T = (float) esp_timer_get_time() / TO_SECONDS;
 }
 
 float get_pid(PID_context_t* pPID, float input, float set_point){
-    // clear output first
-    pPID->output = 0.0f;
     if(pPID == NULL){
         return pPID->output; // handle null pointer
     }
+    // clear output first
+    pPID->output = 0.0f;
+    // update time
+    uint64_t now_time = esp_timer_get_time();
+    float dt = (float) (now_time - pPID->T) / TO_SECONDS; // seconds
+    pPID->T = dt;
+    
     float error = set_point - input; // calculate error
     /* -- P term -- */
     float p_term = pPID->kp * error; 
@@ -38,7 +44,7 @@ float get_pid(PID_context_t* pPID, float input, float set_point){
     // check which terms we want
     if(pPID->p_enabled){
         // proportional term
-        pPID->output += p_term
+        pPID->output += p_term;
     }
     if(pPID->i_enabled){
         // integral term
@@ -55,5 +61,10 @@ float get_pid(PID_context_t* pPID, float input, float set_point){
         pPID->output = pPID->outMin;
     }
     // store the terms
-    return output;
+    return pPID->output;
 }   
+
+void clr_pid(PID_context_t* pPID){
+    // the same as init lol
+    pid_init(pPID);
+}

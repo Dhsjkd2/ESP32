@@ -25,6 +25,7 @@ typedef struct {
     bool can_kick_b;
     // gyro
     float yaw;
+    float orientation;
     // buttons
     uint8_t buttons_mask;
     // leds
@@ -36,10 +37,10 @@ typedef struct {
 extern current_data_robot_t current_robot;
 extern SemaphoreHandle_t robot_data_semaphore;
 #define MAX_ROBOT_SEM_TIMEOUT_MS 500
-#define MAX_CAMERA_CMD_TIMEOUT_MS 1000 // 1s for current camera command to expire
+#define MAX_CAMERA_CMD_TIMEOUT_MS 500 // 1s for current camera command to expire
 #define RD_LOCK if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
 #define RD_UNLOCK xSemaphoreGive(robot_data_semaphore);}else{ESP_LOGE("FSM", "Failed to acquire robot data semaphore. Failed in task: %s. Mutex held by: %s", pcTaskGetName(NULL), pcTaskGetName(xSemaphoreGetMutexHolder(robot_data_semaphore)));}
-#define ROBOT_STRUCT_INIT_DEFAULT {false, false, 0.0f, 0.0f, false, {0, 0}, 0.0f, 0.0f, 0.0f, 0.0f, false, false, false, 0.0f, 0xFF, 0xFFFFFFFF, -1.0f}
+#define ROBOT_STRUCT_INIT_DEFAULT {false, false, 0.0f, 0.0f, false, {0, 0}, 0.0f, 0.0f, 0.0f, 0.0f, false, false, false, 0.0f, 0.0f, 0xFF, 0xFFFFFFFF, -1.0f}
 extern TimerHandle_t robot_timer;
 
 void robot_init(void);

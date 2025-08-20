@@ -2,9 +2,10 @@
 #define PID_H
     // taken from https://github.com/pms67/PID/blob/master/PID%20Controller%20Implementation%20in%20Software.pdf
 
-    #include "esp-timer.h"
+    #include "esp_timer.h"
 
     #define clamp(x, low, high) ((x) < low ? (low) : ((x > high) ? (high) : (x)))
+    #define TO_SECONDS 1000000.0f
 
     typedef struct {
         // control variables
@@ -34,5 +35,6 @@
 
     void pid_init(PID_context_t* pPID);
     float get_pid(PID_context_t* pPID, float input, float set_point);
+    void clr_pid(PID_context_t* pPID);
 
 #endif
