@@ -61,7 +61,7 @@ typedef struct {
     float line_threshold;
 }config_settings_t;
 
-typdef enum {
+typedef enum {
     SWITCH_1=0x02,
     SWITCH_2=0x08,
     SWITCH_3=0x01,
