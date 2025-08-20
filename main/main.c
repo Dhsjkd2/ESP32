@@ -142,8 +142,8 @@ static void main_task(void* pParameters){
 void app_main(void)
 {
     //puts("Starting main task...\n");
-    xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
-    /*
+    //xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
+    
     motors_init();
     float yaw_offset = 0.0f;
     float yaw_raw = 0.0f;
@@ -171,5 +171,5 @@ void app_main(void)
         //vTaskDelay(pdMS_TO_TICKS(200));
         //test_yaw *= -1.0f;
     }
-    */
+    
 }

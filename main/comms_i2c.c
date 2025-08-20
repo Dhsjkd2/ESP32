@@ -8,6 +8,28 @@ i2c_master_bus_handle_t master_bus_handle;
 LineData line_sensor_data_raw;
 SemaphoreHandle_t xLineMutex = NULL;
 
+static void decode_switch_matrix(uint8_t buttons_mask){
+    // To-do: code functionality
+    // Realistically, this should be done by the pi, as the pi will then send brake / stop commands if necessary
+    switch(buttons_mask){
+        case SWITCH_1:
+            ESP_LOGI("Switch decoding", "Switch 1 pressed!");
+            break;
+        case SWITCH_2:
+            ESP_LOGI("Switch decoding", "Switch 2 pressed!");
+            break;
+        case SWITCH_3:
+            ESP_LOGI("Switch decoding", "Switch 3 pressed!");
+            break;
+        case SWITCH_4:
+            ESP_LOGI("Switch decoding", "Switch 4 pressed!");
+            break;
+        default:
+            ESP_LOGE("Switch decoding", "We shouldn't be here...");
+            break;
+    }
+}
+
 static void drive_outputs(uint8_t pin){
     uint8_t addr_w = TCA9534_ADDR << 1 | WRITE;
     uint8_t output_reg_port = TCA9534_REGISTER_OUTPUT_PORT;
@@ -100,7 +122,7 @@ static void xMainI2CTask(void* pParameters){
 
         //if(!(loop_counter)){
             //ESP_LOGI(TAG, "Here");
-            // Every 4 iterations, sample the buttons (otherwise will take too much time)
+            // Unfortunately, must scan every iteration because there isn't actuall an internal fifo
             uint8_t in0 = 0xff, in1 = 0xff;
             drive_outputs(0x00);
             vTaskDelay(pdMS_TO_TICKS(1));
@@ -112,7 +134,8 @@ static void xMainI2CTask(void* pParameters){
             result = ((((~in1) >> 2) & 0x03) << 2) | (((~in0) >> 2) & 0x03);
             RD_LOCK
             if(result != pRobotData->buttons_mask){
-                ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
+                //ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
+                decode_switch_matrix(result);
             }
             pRobotData->buttons_mask = result;
             RD_UNLOCK

@@ -61,6 +61,13 @@ typedef struct {
     float line_threshold;
 }config_settings_t;
 
+typdef enum {
+    SWITCH_1=0x02,
+    SWITCH_2=0x08,
+    SWITCH_3=0x01,
+    SWITCH_4=0x04,
+}button_state_t;
+
 
 // FUNCTIONS
 void bno_comms_init(i2c_port_t port);
