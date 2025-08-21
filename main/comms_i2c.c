@@ -235,7 +235,7 @@ void bno_comms_init(i2c_port_t port){
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
         .scl_speed_hz = 400000,
         // this is excessively large, but ensures that the esp32 won't tweak
-        .scl_wait_us = 30000, // <- Ty Matt for this hack
+        .scl_wait_us = 0xffffffff, // <- Ty Matt for this hack
     };
     ret += i2c_master_bus_add_device(bno_bus_handle, &bno_config, &BNO055_handle);   
     if(ret != ESP_OK){
