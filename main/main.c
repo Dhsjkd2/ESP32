@@ -55,9 +55,9 @@ static void main_task(void* pParameters){
     // init data struct
     robot_init();
     // init bno055
-    float yaw_offset = 0.0f;
-    float yaw_raw = 0.0f;
-    float true_yaw = 0.0f;
+    volatile float yaw_offset = 0.0f;
+    volatile float yaw_raw = 0.0f;
+    volatile float true_yaw = 0.0f;
     bno_comms_init(BNO055_PORT);
     struct bno055_t config_settings = {0};
     init_bno055(&config_settings);
@@ -87,7 +87,7 @@ static void main_task(void* pParameters){
         // update yaw + with offset
         bno055_convert_float_euler_h_deg(&yaw_raw);
         true_yaw = fmodf(yaw_raw - yaw_offset + 360.0f, 360.0f); // prevent negative yaw
-        /*
+        
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
             ESP_LOGI(TAG, "Got a valid command!");
             // wait for valid camera data
@@ -115,9 +115,9 @@ static void main_task(void* pParameters){
                 current_robot.desired_threshold = Camera_CMD.desired_threshold;
                 current_robot.orientation = imu_correction(PID_DEFAULT, 0.0f, current_robot.yaw);
                 //ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
-                // determine which method to use  
-                MOTORS_ON
+                // determine which method to use
                 ESP_LOGI(TAG, "Chosen direction: %f", current_robot.robot_move_dir);
+                MOTORS_ON
                 if(!current_robot.running){
                     // stop motors
                     MOTORS_OFF
@@ -133,7 +133,6 @@ static void main_task(void* pParameters){
             }
         move_motors();
         }
-        */
         // reset wdt
         esp_task_wdt_reset();
     }
@@ -143,35 +142,6 @@ void app_main(void)
 {
 
     //puts("Starting main task...\n");
-    //xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
-    motors_init();
-    volatile float yaw_offset = 0.0f;
-    volatile float yaw_raw = 0.0f;
-    volatile float true_yaw = 0.0f;
-    bno_comms_init(BNO055_PORT);
-    vTaskDelay(pdMS_TO_TICKS(650));
-    struct bno055_t config_settings = {0};
-    init_bno055(&config_settings);
-    // determine initial offset
-    bno055_convert_float_euler_h_deg(&yaw_offset);
-    MOTORS_ON
-    float true_correction = 0.0f;
-    //float test_yaw = -20.0f;
-    int64_t time;
-    for(;;){
-        bno055_convert_float_euler_h_deg(&yaw_raw);
-        true_yaw = fmodf(yaw_raw - yaw_offset + 360.0f, 360.0f);
-        //true_correction = imu_correction(PID_DEFAULT, 0.0, true_yaw);
-        //time = esp_timer_get_time();
-        //true_correction = sinf((float) time);
-        //ESP_LOGI("Main", "Correction amt: %f", true_correction);
-        MOTORS_BRAKE(imu_correction(PID_DEFAULT, 0.0f, true_yaw));
-        //MOTORS_BRAKE(true_yaw);
-        //ESP_LOGI("MAIN", "True yaw: %f", true_yaw);
-        //move_polar(0.0f, 1.0f, imu_correction(PID_DEFAULT, 0.0f, true_yaw));
-        move_motors();
-
-        //test_yaw *= -1.0f;
-    }
+    xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
 
 }

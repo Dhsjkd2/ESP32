@@ -8,25 +8,21 @@ i2c_master_bus_handle_t master_bus_handle;
 LineData line_sensor_data_raw;
 SemaphoreHandle_t xLineMutex = NULL;
 
-static void decode_switch_matrix(uint8_t buttons_mask){
-    // To-do: code functionality
-    // Realistically, this should be done by the pi, as the pi will then send brake / stop commands if necessary
-    switch(buttons_mask){
-        case SWITCH_1:
-            ESP_LOGI("Switch decoding", "Switch 1 pressed!");
-            break;
-        case SWITCH_2:
-            ESP_LOGI("Switch decoding", "Switch 2 pressed!");
-            break;
-        case SWITCH_3:
-            ESP_LOGI("Switch decoding", "Switch 3 pressed!");
-            break;
-        case SWITCH_4:
-            ESP_LOGI("Switch decoding", "Switch 4 pressed!");
-            break;
-        default:
-            ESP_LOGI("Switch decoding", "No switch pressed!");
-            break;
+static void decode_switches(uint8_t mask, void* pOutput){
+    // note this does not decode sw3 and sw4 as they are user defined
+    // this function is also NOT thread-safe, must be called within a lock
+    current_data_robot_t* pOutStruct = (current_data_robot_t*) pOutput;
+    if(mask & SW1_MASK){
+        // start/stop switch
+        if(pOutStruct->running){
+            pOutStruct->running = false;
+        }else{
+            pOutStruct->running = true;
+        }
+    }
+    if(mask & SW2_MASK){
+        // reset yaw
+        // to-do
     }
 }
 
@@ -119,29 +115,27 @@ static void xMainI2CTask(void* pParameters){
         memset(&line_data[0], 0, PICO_PACKET_SIZE_MAX);
         calculated_checksum = 0;
         line_data_checksum = 0;
+        // check buttons
+        // [Sw1: Start/stop] [Sw2: yaw reset] [Sw3: user defined] [Sw4: user defined]
+        uint8_t in0 = 0xff, in1 = 0xff;
+        drive_outputs(0x00);
+        vTaskDelay(pdMS_TO_TICKS(1));
+        get_button_states(&in0);
+        drive_outputs(0x01);
+        get_button_states(&in1);
+        drive_outputs(0x02);
+        // Need to actually invert the masks, as 0 means pressed and 1 means not pressed
+        result = ((((~in1) >> 2) & 0x03) << 2) | (((~in0) >> 2) & 0x03);
+        RD_LOCK
+        #ifdef I2C_MASTER_DEBUG
+        if(result != pRobotData->buttons_mask){
+            //ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
+        }
+        #endif
+        pRobotData->buttons_mask = result;
+        decode_switches(result, pRobotData); // look for start/stop + reset yaw
+        RD_UNLOCK
 
-        //if(!(loop_counter)){
-            //ESP_LOGI(TAG, "Here");
-            // Unfortunately, must scan every iteration because there isn't actuall an internal fifo
-            uint8_t in0 = 0xff, in1 = 0xff;
-            drive_outputs(0x00);
-            vTaskDelay(pdMS_TO_TICKS(1));
-            get_button_states(&in0);
-            drive_outputs(0x01);
-            get_button_states(&in1);
-            drive_outputs(0x02);
-            // Need to actually invert the masks, as 0 means pressed and 1 means not pressed
-            result = ((((~in1) >> 2) & 0x03) << 2) | (((~in0) >> 2) & 0x03);
-            RD_LOCK
-            #ifdef I2C_MASTER_DEBUG
-            if(result != pRobotData->buttons_mask){
-                //ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
-                decode_switch_matrix(result); 
-            }
-            #endif
-            pRobotData->buttons_mask = result;
-            RD_UNLOCK
-        //}
         // check if the Pi wants to change the line sensor settings (colour, threshold, etc.)
         uint8_t data[PICO_PACKET_SIZE_MAX] = {0};
         memset(&data[4], 0xFF, PICO_PACKET_SIZE_MAX); // zero the full data buffer
@@ -235,7 +229,7 @@ void bno_comms_init(i2c_port_t port){
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
         .scl_speed_hz = 400000,
         // this is excessively large, but ensures that the esp32 won't tweak
-        .scl_wait_us = 0xffffffff, // <- Ty Matt for this hack
+        .scl_wait_us = 30000, // <- Ty Matt for this hack
     };
     ret += i2c_master_bus_add_device(bno_bus_handle, &bno_config, &BNO055_handle);   
     if(ret != ESP_OK){

@@ -22,5 +22,6 @@
     float orbit(int ball_dir, int radius, int ball_dist); // left constants as a pointer because havent decided them yet
     void imu_init(void);
     float imu_correction(pid_target_t desired_pid_target, float desired_yaw, float input);
+    void reset_yaw(); // to-do
 
 #endif
