@@ -141,14 +141,15 @@ static void main_task(void* pParameters){
 
 void app_main(void)
 {
+
     //puts("Starting main task...\n");
     //xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
-    
     motors_init();
-    float yaw_offset = 0.0f;
-    float yaw_raw = 0.0f;
-    float true_yaw = 0.0f;
+    volatile float yaw_offset = 0.0f;
+    volatile float yaw_raw = 0.0f;
+    volatile float true_yaw = 0.0f;
     bno_comms_init(BNO055_PORT);
+    vTaskDelay(pdMS_TO_TICKS(650));
     struct bno055_t config_settings = {0};
     init_bno055(&config_settings);
     // determine initial offset
@@ -161,15 +162,16 @@ void app_main(void)
         bno055_convert_float_euler_h_deg(&yaw_raw);
         true_yaw = fmodf(yaw_raw - yaw_offset + 360.0f, 360.0f);
         //true_correction = imu_correction(PID_DEFAULT, 0.0, true_yaw);
-        time = esp_timer_get_time();
-        true_correction = sinf((float) time);
+        //time = esp_timer_get_time();
+        //true_correction = sinf((float) time);
         //ESP_LOGI("Main", "Correction amt: %f", true_correction);
         MOTORS_BRAKE(imu_correction(PID_DEFAULT, 0.0f, true_yaw));
+        //MOTORS_BRAKE(true_yaw);
         //ESP_LOGI("MAIN", "True yaw: %f", true_yaw);
         //move_polar(0.0f, 1.0f, imu_correction(PID_DEFAULT, 0.0f, true_yaw));
         move_motors();
-        //vTaskDelay(pdMS_TO_TICKS(200));
+
         //test_yaw *= -1.0f;
     }
-    
+
 }

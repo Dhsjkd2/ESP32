@@ -25,7 +25,7 @@ static void decode_switch_matrix(uint8_t buttons_mask){
             ESP_LOGI("Switch decoding", "Switch 4 pressed!");
             break;
         default:
-            ESP_LOGE("Switch decoding", "We shouldn't be here...");
+            ESP_LOGI("Switch decoding", "No switch pressed!");
             break;
     }
 }
@@ -133,10 +133,12 @@ static void xMainI2CTask(void* pParameters){
             // Need to actually invert the masks, as 0 means pressed and 1 means not pressed
             result = ((((~in1) >> 2) & 0x03) << 2) | (((~in0) >> 2) & 0x03);
             RD_LOCK
+            #ifdef I2C_MASTER_DEBUG
             if(result != pRobotData->buttons_mask){
                 //ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
-                decode_switch_matrix(result);
+                decode_switch_matrix(result); 
             }
+            #endif
             pRobotData->buttons_mask = result;
             RD_UNLOCK
         //}
@@ -231,7 +233,7 @@ void bno_comms_init(i2c_port_t port){
     // since only BNO, add it to the bus
     i2c_device_config_t bno_config = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
-        .scl_speed_hz = CLKFREQ,
+        .scl_speed_hz = 400000,
         // this is excessively large, but ensures that the esp32 won't tweak
         .scl_wait_us = 30000, // <- Ty Matt for this hack
     };

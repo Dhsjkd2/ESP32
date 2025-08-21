@@ -96,7 +96,7 @@ float imu_correction(pid_target_t desired_pid_target, float desired_yaw, float i
             correction = get_pid(&default_pid, yaw_wrapped, desired_wrapped);
             break;
     }
-    //correction /= 100.0f;
+    correction /= 100.0f;
     ESP_LOGI("IMU correction", "yaw wrapped: %f desired wrapped: %f correction: %f", yaw_wrapped, desired_yaw, correction);
     return correction;
 }
