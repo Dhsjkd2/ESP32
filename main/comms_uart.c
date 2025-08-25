@@ -130,15 +130,6 @@ static void xCameraTask(void* pParameters){
 esp_err_t camera_comms_init(void){
     esp_err_t ret = 0;
     // config the port
-    // suppposed ESP-IDF v5.4.2 hack
-    // need this because CP2012N internall pull up is too weak
-    gpio_config_t uart_hack = {
-        .pin_bit_mask = 1ULL << CAMERA_RX,
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
     uart_config_t camera_comms_config = {
         .baud_rate = BAUD_RATE_CAM,
         .data_bits = UART_DATA_8_BITS,
@@ -147,7 +138,7 @@ esp_err_t camera_comms_init(void){
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
     };
     // hack - configure RX pin with pull up as input first
-    ret += gpio_config(&uart_hack);
+    ret += gpio_set_pull_mode(CAMERA_RX, GPIO_PULLUP_ONLY);
     // install the drivers
     ret += uart_driver_install(CAMERA_UART_CHANNEL, CAMERA_BUFFER_SIZE_RX, 0, 10, NULL, 0); 
     // config the driver

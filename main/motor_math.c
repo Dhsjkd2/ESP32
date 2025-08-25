@@ -159,13 +159,8 @@ void motors_init(){
     ESP_ERROR_CHECK(mcpwm_timer_enable(core_motor_timer)); // enable the timer to actually start it up
     ESP_ERROR_CHECK(mcpwm_timer_start_stop(core_motor_timer, MCPWM_TIMER_START_NO_STOP)); // infinite timer
     // config the motor reset GPIO
-    gpio_config_t mtr_rst = {};
-    mtr_rst.intr_type = GPIO_INTR_DISABLE;
-    mtr_rst.mode = GPIO_MODE_OUTPUT;
-    mtr_rst.pin_bit_mask = 1ULL << 39;
-    mtr_rst.pull_down_en = GPIO_PULLDOWN_ENABLE;
-    mtr_rst.pull_up_en = 0;
-    gpio_config(&mtr_rst);
+    gpio_set_direction(GPIO_NUM_39, GPIO_MODE_OUTPUT);
+    gpio_set_pull_mode(GPIO_NUM_39, GPIO_PULLDOWN_ONLY);
     gpio_set_level(GPIO_NUM_39, 0); // set to low (motors off)
     move_motors(); // set the initial speeds to 0.5f (50% duty cycle)
 }

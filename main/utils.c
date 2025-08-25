@@ -115,5 +115,5 @@ static void timeout_callback_default(TimerHandle_t xTimer){
 
 void arm_timeout_cmd(uint32_t timeout){
     cmd_timeout_timer = xTimerCreate("CMD timeout", pdTICKS_TO_MS(timeout), pdFALSE, NULL, timeout_callback_default);
-    xTimerStart();
+    //xTimerStart();
 }

@@ -37,6 +37,7 @@ typedef struct {
 typedef struct {
     int nums_checksum_failed_line;
     int nums_checksum_failed_cam;
+    float control_loop_freq_hz;
 }robot_diagnostics_t;
 
 extern current_data_robot_t current_robot;
