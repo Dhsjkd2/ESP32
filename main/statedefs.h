@@ -34,6 +34,10 @@ typedef struct {
     float desired_threshold; // line sensor threshold
 } current_data_robot_t;
 
+typedef struct {
+    int nums_checksum_failed_line;
+    int nums_checksum_failed_cam;
+}robot_diagnostics_t;
 
 extern current_data_robot_t current_robot;
 extern SemaphoreHandle_t robot_data_semaphore;
