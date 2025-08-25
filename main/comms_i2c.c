@@ -21,8 +21,8 @@ static void decode_switches(uint8_t mask, void* pOutput){
         }
     }
     if(mask & SW2_MASK){
-        // reset yaw
-        // to-do
+        // reset yaw (set current yaw to offset)
+        pOutStruct->yaw_offset = pOutStruct->yaw;
     }
 }
 
@@ -116,7 +116,7 @@ static void xMainI2CTask(void* pParameters){
         calculated_checksum = 0;
         line_data_checksum = 0;
         // check buttons
-        // [Sw1: Start/stop] [Sw2: yaw reset] [Sw3: user defined] [Sw4: user defined]
+        /* [Sw1: Start/stop] [Sw2: yaw reset] [Sw3: user defined] [Sw4: user defined] */
         uint8_t in0 = 0xff, in1 = 0xff;
         drive_outputs(0x00);
         vTaskDelay(pdMS_TO_TICKS(1));
@@ -166,12 +166,13 @@ static void xMainI2CTask(void* pParameters){
         /* -- Main logic -- */
         
         // read line sensor
+        line:
         pico_read(&line_data[0], &line_data_checksum, PICO_PACKET_SIZE_MAX); // max size doesn't include checksum
         calculated_checksum = crc8f(0x00, PICO_PACKET_SIZE_MAX, &line_data[0]);
         if(calculated_checksum != line_data_checksum){
             memset(&line_data, 0, PICO_PACKET_SIZE_MAX);
             //ESP_LOGE(TAG, "Checksums don't match... Calculated: 0x%02x. Got: 0x%02x", calculated_checksum, line_data_checksum);
-            continue; // keep reading if it fails as this is arguably more important
+            goto line; // keep reading if it fails as this is arguably more important
         }else{
             // if checksum test passes, send data
             RD_LOCK
@@ -266,7 +267,7 @@ void I2C_comms_init(){
     // write to the STUSB and configure it
     vTaskDelay(pdMS_TO_TICKS(1));
     if(stusb_state == ESP_OK){
-        stusb_init(STUSB_DPM_SRC_PDO1_0, &PDO_25W[0]); // set first to 15W (5V/3A)
+        stusb_init(STUSB_DPM_SRC_PDO1_0, &PDO_25W[0]);
         stusb_init(STUSB_DPM_SRC_PDO2_0, &PDO_25W[0]);
         stusb_init(STUSB_DPM_SRC_PDO3_0, &PDO_25W[0]);
         stusb_init(STUSB_DPM_SRC_PDO4_0, &PDO_25W[0]);

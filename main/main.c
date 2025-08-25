@@ -4,6 +4,7 @@
 #include "esp_check.h"
 #include "esp_task_wdt.h"
 #include "esp_system.h"
+#include "esp_heap_caps.h"
 
 // libraries
 #include "comms_i2c.h"
@@ -52,29 +53,29 @@ static void main_task(void* pParameters){
     const char* TAG = "Main Task";
     // print reset reason
     print_reset_reason();
+    // init dribbler + motors + kicker
+    motors_init();
+    dribbler_init();
+    //init_kicker();
     // init data struct
     robot_init();
     // init bno055
-    volatile float yaw_offset = 0.0f;
     volatile float yaw_raw = 0.0f;
     volatile float true_yaw = 0.0f;
     bno_comms_init(BNO055_PORT);
     struct bno055_t config_settings = {0};
     init_bno055(&config_settings);
     // determine initial offset
-    bno055_convert_float_euler_h_deg(&yaw_offset);
+    RD_LOCK
+    bno055_convert_float_euler_h_deg(&(current_robot.yaw_offset));
+    RD_UNLOCK
     //ESP_LOGI(TAG, "Yaw offset: %f", yaw_offset);
 
-    motors_init();
-    dribbler_init();
     // create camera task
     camera_comms_init();
     // create main I2C bus task
     I2C_comms_init();
-    // init dribbler
-    
-    // init the PID
-    
+
     // watchdog
     esp_task_wdt_add(NULL);
 
@@ -83,16 +84,15 @@ static void main_task(void* pParameters){
     // add a timer for a camera cmd timeout
     robot_master_timer_init();
     #endif
+    
     for(;;){
-        // update yaw + with offset
-        bno055_convert_float_euler_h_deg(&yaw_raw);
-        true_yaw = fmodf(yaw_raw - yaw_offset + 360.0f, 360.0f); // prevent negative yaw
-        
+        heap_caps_check_integrity_all(true);
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
             ESP_LOGI(TAG, "Got a valid command!");
             // wait for valid camera data
             if(xSemaphoreTake(xUartMutex, pdMS_TO_TICKS(500)) && xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
                 // populate camera data struct
+                true_yaw = fmodf(yaw_raw - current_robot.yaw_offset + 360.0f, 360.0f); // prevent negative yaw
                 uint8_t camera_data_buf[CAMERA_BUFFER_SIZE_TX] = {0};
                 Camera_data_packet.button_states = current_robot.buttons_mask;
                 Camera_data_packet.line_dir = current_robot.line_dir;
@@ -117,11 +117,13 @@ static void main_task(void* pParameters){
                 //ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
                 // determine which method to use
                 ESP_LOGI(TAG, "Chosen direction: %f", current_robot.robot_move_dir);
-                MOTORS_ON
                 if(!current_robot.running){
                     // stop motors
                     MOTORS_OFF
-                }else if(current_robot.robot_move_dir == MOTOR_BRAKE_DIR){
+                }else if(current_robot.running){
+                    MOTORS_ON
+                }
+                if(current_robot.robot_move_dir == MOTOR_BRAKE_DIR){
                     MOTORS_BRAKE(current_robot.orientation) 
                 }else if((current_robot.line_dir + current_robot.yaw) == LINE_NOT_FOUND){
                     move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.orientation);
@@ -130,6 +132,7 @@ static void main_task(void* pParameters){
                 }
                 xSemaphoreGive(robot_data_semaphore);
                 xSemaphoreGive(xUartMutex);
+                heap_caps_check_integrity_all(true);
             }
         move_motors();
         }

@@ -170,10 +170,6 @@ void motors_init(){
     move_motors(); // set the initial speeds to 0.5f (50% duty cycle)
 }
 
-
-
-
-
 void move_polar(float direction, float pwr, float orientation){
     //ESP_LOGI("Motors", "Chose move polar");
     float speeds_buf[4];

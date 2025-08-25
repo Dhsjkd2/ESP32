@@ -22,6 +22,7 @@
 #include "pb_decode.h"
 #include "line_sensor.pb.h"
 #include "comms_uart.h" // use the CRC function implemented here
+#include "utils.h"
 
 // global vars
 extern struct line_sensor_data_raw;

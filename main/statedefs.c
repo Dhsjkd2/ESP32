@@ -16,10 +16,6 @@ void robot_data_clr(void){
     RD_UNLOCK
 }
 
-static void xMainTimerCallback(TimerHandle_t xTimer){
-    // This function is responsible for clearing the robot commands in the case of an unresponsive camera to prevent going out of bounds
-    robot_data_clr();
-}
 
 void robot_init(void){
     robot_data_semaphore = xSemaphoreCreateMutex();
@@ -27,10 +23,4 @@ void robot_init(void){
     xSemaphoreGive(robot_data_semaphore);
 }
 
-void robot_master_timer_init(void){
-    robot_timer = xTimerCreate("Eye of Sauron", pdMS_TO_TICKS(MAX_CAMERA_CMD_TIMEOUT_MS), pdTRUE, NULL, xMainTimerCallback);
-    if(robot_timer == NULL){
-        ESP_LOGE("Robot", "Failed to create robot timer...");
-    }
-}
 

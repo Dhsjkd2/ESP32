@@ -4,6 +4,9 @@
     #include <stdlib.h>
     #include <inttypes.h>
     #include <math.h>
+    #include <stdbool.h>
+    #include "freertos/FreeRTOS.h"
+    #include "freertos/timers"
     #include "statedefs.h"
     #include "PID.h"
     #include "esp_log.h"
@@ -22,6 +25,7 @@
     float orbit(int ball_dir, int radius, int ball_dist); // left constants as a pointer because havent decided them yet
     void imu_init(void);
     float imu_correction(pid_target_t desired_pid_target, float desired_yaw, float input);
-    void reset_yaw(); // to-do
+    void reset_yaw(float angle); // to-do
+    void arm_timeout_cmd(uint32_t timeout);
 
 #endif
