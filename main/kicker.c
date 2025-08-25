@@ -16,18 +16,9 @@ void init_kicker(void){
         return;
     }
     // init GPIO pins too
-    gpio_config_t kicker_pin_config = {
-        .intr_type = GPIO_INTR_DISABLE,
-        .mode = GPIO_MODE_OUTPUT,
-        .pin_bit_mask = 1ULL << KICKERF,
-        .pull_down_en = 0,
-        .pull_up_en = 0,
-    };
-    // can re-use the struct after configuring the first one to save memory
-    ESP_ERROR_CHECK(gpio_config(&kicker_pin_config));
-    kicker_pin_config.pin_bit_mask = 1ULL << KICKERB;
-    ESP_ERROR_CHECK(gpio_config(&kicker_pin_config));
-    // configured the GPIOs
+    gpio_set_direction(KICKERF, GPIO_MODE_OUTPUT);
+    gpio_set_direction(KICKERB, GPIO_MODE_OUTPUT);
+
     // now can use a macro to kick
     can_kick = false;
 }
