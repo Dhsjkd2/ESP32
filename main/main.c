@@ -57,6 +57,9 @@ static void main_task(void* pParameters){
     motors_init();
     dribbler_init();
     //init_kicker();
+  
+    // create camera task
+    camera_comms_init();
     // init data struct
     robot_init();
     // init bno055
@@ -71,8 +74,6 @@ static void main_task(void* pParameters){
     RD_UNLOCK
     //ESP_LOGI(TAG, "Yaw offset: %f", yaw_offset);
 
-    // create camera task
-    camera_comms_init();
     // create main I2C bus task
     I2C_comms_init();
 
@@ -86,7 +87,14 @@ static void main_task(void* pParameters){
     #endif
     
     for(;;){
-        heap_caps_check_integrity_all(true);
+        MOTORS_ON
+        //heap_caps_check_integrity_all(true);
+        bno055_convert_float_euler_h_deg(&yaw_raw);
+        RD_LOCK
+        MOTORS_BRAKE(imu_correction(PID_DEFAULT, 0.0f, fmodf(yaw_raw - current_robot.yaw_offset + 360.0f, 360.0f)))
+        RD_UNLOCK
+        move_motors();
+        /*
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
             ESP_LOGI(TAG, "Got a valid command!");
             // wait for valid camera data
@@ -137,6 +145,7 @@ static void main_task(void* pParameters){
         move_motors();
         }
         // reset wdt
+        */
         esp_task_wdt_reset();
     }
 }

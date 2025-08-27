@@ -14,7 +14,7 @@
     #endif
 
     // pin definitions
-    #define WP
+    #define WP GPIO_NUM_14
     
 
 #endif

@@ -51,5 +51,6 @@ extern TimerHandle_t robot_timer;
 
 void robot_init(void);
 void robot_data_clr(void);
+void arm_timeout_cmd(uint32_t timeout);
 
 #endif

@@ -1,6 +1,5 @@
 #include "utils.h"
 
-static TimerHandle_t cmd_timeout_timer = NULL;
 
 static PID_context_t default_pid = {
     .kp = 0.7f,
@@ -107,13 +106,4 @@ void reset_yaw(float angle){
     RD_LOCK
     current_robot.yaw_offset = angle;
     RD_UNLOCK
-}
-
-static void timeout_callback_default(TimerHandle_t xTimer){
-
-}
-
-void arm_timeout_cmd(uint32_t timeout){
-    cmd_timeout_timer = xTimerCreate("CMD timeout", pdTICKS_TO_MS(timeout), pdFALSE, NULL, timeout_callback_default);
-    //xTimerStart();
 }
