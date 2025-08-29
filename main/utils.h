@@ -17,6 +17,7 @@
     typedef enum {
         PID_ENEMY,
         PID_DEFAULT,
+        PID_BALL,
     } pid_target_t;
 
 

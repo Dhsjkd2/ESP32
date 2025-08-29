@@ -22,6 +22,7 @@ typedef struct _UndercarriageCMD {
     bool control;
     bool running; /* stop the motors */
     float desired_threshold; /* -1.0f if not needed, otherwise the threshold to set for the line sensor */
+    int32_t PID_target;
 } UndercarriageCMD;
 
 typedef struct _UndercarriageInfo {
@@ -37,9 +38,9 @@ extern "C" {
 #endif
 
 /* Initializer values for message structs */
-#define UndercarriageCMD_init_default            {0, 0, 0, 0, 0, 0, 0, 0}
+#define UndercarriageCMD_init_default            {0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define UndercarriageInfo_init_default           {0, 0, 0, 0}
-#define UndercarriageCMD_init_zero               {0, 0, 0, 0, 0, 0, 0, 0}
+#define UndercarriageCMD_init_zero               {0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define UndercarriageInfo_init_zero              {0, 0, 0, 0}
 
 /* Field tags (for use in manual encoding/decoding) */
@@ -51,6 +52,7 @@ extern "C" {
 #define UndercarriageCMD_control_tag             6
 #define UndercarriageCMD_running_tag             7
 #define UndercarriageCMD_desired_threshold_tag   8
+#define UndercarriageCMD_PID_target_tag          9
 #define UndercarriageInfo_line_dir_tag           1
 #define UndercarriageInfo_line_dist_tag          2
 #define UndercarriageInfo_yaw_tag                3
@@ -65,7 +67,8 @@ X(a, STATIC,   SINGULAR, FLOAT,    x_comp,            4) \
 X(a, STATIC,   SINGULAR, FLOAT,    y_comp,            5) \
 X(a, STATIC,   SINGULAR, BOOL,     control,           6) \
 X(a, STATIC,   SINGULAR, BOOL,     running,           7) \
-X(a, STATIC,   SINGULAR, FLOAT,    desired_threshold,   8)
+X(a, STATIC,   SINGULAR, FLOAT,    desired_threshold,   8) \
+X(a, STATIC,   SINGULAR, INT32,    PID_target,        9)
 #define UndercarriageCMD_CALLBACK NULL
 #define UndercarriageCMD_DEFAULT NULL
 
@@ -86,7 +89,7 @@ extern const pb_msgdesc_t UndercarriageInfo_msg;
 
 /* Maximum encoded size of messages (where known) */
 #define CAMERA_DATA_PB_H_MAX_SIZE                UndercarriageCMD_size
-#define UndercarriageCMD_size                    35
+#define UndercarriageCMD_size                    46
 #define UndercarriageInfo_size                   21
 
 #ifdef __cplusplus

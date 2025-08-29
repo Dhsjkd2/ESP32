@@ -1,6 +1,6 @@
 #include "utils.h"
 
-
+/* PID profiles */
 static PID_context_t default_pid = {
     .kp = 0.7f,
     .ki = 0.0f,
@@ -43,6 +43,27 @@ static PID_context_t goal_pid = {
     .d_enabled = true
 };
 
+static PID_context_t ball_pid = {
+    .kp = 0.35f,
+    .ki = 0.01f,
+    .kd = 0.0f,
+    .differentiator = 0,
+    .integrator = 0,
+    .limMaxInt = 10,
+    .limMinInt = 0,
+    .output = 0,
+    .prev_error = 0,
+    .prev_input = 0,
+    .T = 0.0f,
+    .tau = 0.02f,
+    .outMin = -10.0f
+    .outMax = 10.0f
+    // config
+    .p_enabled = true,
+    .i_enabled = true,
+    .d_enabled = false,
+}
+/* Functions */
 // unfortunately, the c max() function only gives the max of two inputs, meaning we need to implement our own
 // pretty easy fortunately
 float max_in_arr(float* pX, size_t size){

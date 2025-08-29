@@ -87,17 +87,22 @@ static void main_task(void* pParameters){
     #endif
     
     for(;;){
+        // Just update yaw regardless
+        RD_LOCK
+        true_yaw = fmodf(yaw_raw - current_robot.yaw_offset + 360.0f, 360.0f); // prevent negative yaw
+        current_robot.yaw = true_yaw;
+        RD_UNLOCK
+        // got a command, then start moving
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
-            ESP_LOGI(TAG, "Got a valid command!");
+            //ESP_LOGI(TAG, "Got a valid command!");
             // wait for valid camera data
-            if(xSemaphoreTake(xUartMutex, pdMS_TO_TICKS(500)) && xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
+            if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS)) && xSemaphoreTake(xUartMutex, UART_MAX_LOCK_TIME)){
                 // populate camera data struct
-                true_yaw = fmodf(yaw_raw - current_robot.yaw_offset + 360.0f, 360.0f); // prevent negative yaw
                 uint8_t camera_data_buf[CAMERA_BUFFER_SIZE_TX] = {0};
                 Camera_data_packet.button_states = current_robot.buttons_mask;
                 Camera_data_packet.line_dir = current_robot.line_dir;
                 Camera_data_packet.line_dist = current_robot.line_dist;
-                Camera_data_packet.yaw = true_yaw;
+                Camera_data_packet.yaw = current_robot.yaw;
                 pb_ostream_t camera_data_stream = pb_ostream_from_buffer(camera_data_buf, CAMERA_BUFFER_SIZE_TX);
                 if(!pb_encode(&camera_data_stream, UndercarriageInfo_fields, &Camera_data_packet)){
                     //ESP_LOGE("Main", "Cannot encode data...");
@@ -113,7 +118,20 @@ static void main_task(void* pParameters){
                 current_robot.control = Camera_CMD.control;
                 current_robot.running = Camera_CMD.running;
                 current_robot.desired_threshold = Camera_CMD.desired_threshold;
-                current_robot.orientation = imu_correction(PID_DEFAULT, 0.0f, current_robot.yaw);
+                switch(Camera_CMD.PID_target){
+                    case 0:
+                        current_robot.orientation = imu_correction(PID_ENEMY, 0.0f, current_robot.yaw);
+                        break;
+                    case 1:
+                        current_robot.orientation = imu_correction(PID_DEFAULT, 0.0f, current_robot.yaw);
+                        break;
+                    case 2:
+                        current_robot.orientation = imu_correction(PID_BALL, 0.0f, current_robot.yaw);
+                        break;
+                    default:
+                        current_robot.orientation = imu_correction(PID_DEFAULT, 0.0f, current_robot.yaw);
+                        break;
+                }   
                 //ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
                 // determine which method to use
                 ESP_LOGI(TAG, "Chosen direction: %f", current_robot.robot_move_dir);
@@ -131,8 +149,7 @@ static void main_task(void* pParameters){
                     move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.orientation, current_robot.line_dir + current_robot.yaw, true);
                 }
                 xSemaphoreGive(robot_data_semaphore);
-                xSemaphoreGive(xUartMutex);
-                heap_caps_check_integrity_all(true);
+                //heap_caps_check_integrity_all(true);
             }
         move_motors();
         }
