@@ -118,6 +118,7 @@ static void main_task(void* pParameters){
                 current_robot.control = Camera_CMD.control;
                 current_robot.running = Camera_CMD.running;
                 current_robot.desired_threshold = Camera_CMD.desired_threshold;
+                // Check what PID the camera wants
                 switch(Camera_CMD.PID_target){
                     case 0:
                         current_robot.orientation = imu_correction(PID_ENEMY, 0.0f, current_robot.yaw);
@@ -129,6 +130,7 @@ static void main_task(void* pParameters){
                         current_robot.orientation = imu_correction(PID_BALL, 0.0f, current_robot.yaw);
                         break;
                     default:
+                        // If it doesn't exist or smth, just use default 
                         current_robot.orientation = imu_correction(PID_DEFAULT, 0.0f, current_robot.yaw);
                         break;
                 }   
