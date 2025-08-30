@@ -88,13 +88,9 @@ static void main_task(void* pParameters){
         // Quickly poll the reset flag to see if timer failed to get semaphore and clear the data struct
         // Should take less "tries" as the main task has higher priority
         if(atomic_load(&reset_flag)){
-            // try and take the semaphore, no-block
-            if(xSemaphoreTake(robot_data_semaphore, 0)){
-                atomic_store(&reset_flag, false);
-                robot_data_clr();
-                MOTORS_OFF
-                xSemaphoreGive(robot_data_semaphore);
-            }
+            atomic_store(&reset_flag, false);
+            robot_data_clr();
+            MOTORS_OFF
         }
         // Got a command, then start moving
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
