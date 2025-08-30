@@ -79,7 +79,9 @@ static void main_task(void* pParameters){
     // watchdog
     esp_task_wdt_add(NULL);
 
-    
+    // Initialise robot timer
+    start_robot_data_timer();
+    reset_timer();
     for(;;){
         // Just update yaw regardless
         bno055_convert_float_euler_h_deg(&yaw_raw);
@@ -100,6 +102,7 @@ static void main_task(void* pParameters){
         }
         // Got a command, then start moving
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
+            reset_timer();
             //ESP_LOGI(TAG, "Got a valid command!");
             // wait for valid camera data
             if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS)) && xSemaphoreTake(xUartMutex, UART_MAX_LOCK_TIME)){
