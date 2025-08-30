@@ -59,7 +59,7 @@ void robot_data_clr(void){
     current_robot.x_comp = 0.0f;
     current_robot.y_comp = 0.0f;
     current_robot.running = false;
-    dump_struct_to_console();
+    dump_struct_to_console(); // can be commented out. Just for debugging temporarily
     RD_UNLOCK
 }
 

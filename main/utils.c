@@ -105,7 +105,7 @@ static float ufmodf(float a, float b){
 float imu_correction(pid_target_t desired_pid_target, float desired_yaw, float input){
     float yaw_wrapped = ufmodf(ufmodf(input, 360.0f) + 180.0f, 360.0f) - 180.0f; // wrap yaw to -180 to 180
     float desired_wrapped = ufmodf(ufmodf(desired_yaw, 360.0f) + 180.0f, 360.0f) - 180.0f;
-    float correction;
+    float correction = 0.0f;
     // different PID profiles hard coded (WOW)
     switch (desired_pid_target){
         case PID_ENEMY:
