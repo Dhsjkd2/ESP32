@@ -1,10 +1,10 @@
 #include "statedefs.h"
-#include "statemachine.h"
+
 
 current_data_robot_t current_robot = ROBOT_STRUCT_INIT_DEFAULT;
 SemaphoreHandle_t robot_data_semaphore = NULL;
-TimerHandle_t robot_timer = NULL;
-static TimerHandle_t cmd_timeout_timer = NULL;
+static TimerHandle_t robot_timer = NULL;
+_Atomic bool reset_flag = false;
 
 void robot_data_clr(void){
     RD_LOCK
@@ -24,16 +24,33 @@ void robot_init(void){
     xSemaphoreGive(robot_data_semaphore);
 }
 
-static void timeout_callback_default(TimerHandle_t xTimer){
-    // try acquire the data semaphore without blocking
-    /*
-    if(xSemaphoreTake(robot_data_sempahore, 0)){
-
+static void robot_data_timeout_callback(TimerHandle_t xTimer){
+    if(xSemaphoreTake(robot_data_semaphore, 0)){
+        robot_data_clr();
+        MOTORS_OFF
+        xSemaphoreGive(robot_data_semaphore);
+    }else{
+        atomic_store(&reset_flag, true);
     }
-    */
 }
 
-void arm_timeout_cmd(uint32_t timeout){
-    cmd_timeout_timer = xTimerCreate("CMD timeout", pdTICKS_TO_MS(timeout), pdFALSE, NULL, timeout_callback_default);
-    xTimerStart(cmd_timeout_timer, 0);
+void start_robot_data_timer(void){
+    // Setup the timer in one-shot mode
+    robot_timer = xTimerCreate(
+        "command_timeout",
+        pdMS_TO_TICKS(MAX_CAMERA_CMD_TIMEOUT_MS),
+        pdFALSE,
+        robot_data_timeout_callback
+    );
+    if(robot_timer == NULL){
+        ESP_LOGE("Robot timer", "Couldn't initialise camera command timeout timer...");
+    }
+    xTimerStart(robot_timer, 0);
+}
+
+void reset_timer(void){
+    // Add a guard to see if the timer has been initialised
+    if(robot_timer){
+        xTimerReset(robot_timer, 0);
+    }
 }

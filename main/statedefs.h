@@ -2,8 +2,10 @@
 #define STATEDEFS_H
 
 #include <inttypes.h>
+#include <stdatomic.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "utils.h"
 // one struct to store all the robot data
 typedef struct {
     // Line sensor stuff
@@ -42,15 +44,15 @@ typedef struct {
 
 extern current_data_robot_t current_robot;
 extern SemaphoreHandle_t robot_data_semaphore;
+extern _Atomic bool reset_flag;
 #define MAX_ROBOT_SEM_TIMEOUT_MS 500
 #define MAX_CAMERA_CMD_TIMEOUT_MS 500 // 1s for current camera command to expire
 #define RD_LOCK if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
 #define RD_UNLOCK xSemaphoreGive(robot_data_semaphore);}else{ESP_LOGE("FSM", "Failed to acquire robot data semaphore. Failed in task: %s. Mutex held by: %s", pcTaskGetName(NULL), pcTaskGetName(xSemaphoreGetMutexHolder(robot_data_semaphore)));}
 #define ROBOT_STRUCT_INIT_DEFAULT {false, false, 0.0f, 0.0f, false, {0, 0}, 0.0f, 0.0f, 0.0f, 0.0f, false, false, false, 0.0f, 0.0f, 0.0f, 0xFF, 0xFFFFFFFF, -1.0f}
-extern TimerHandle_t robot_timer;
 
 void robot_init(void);
 void robot_data_clr(void);
-void arm_timeout_cmd(uint32_t timeout);
+void start_robot_data_timer(void);
 
 #endif

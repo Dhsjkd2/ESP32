@@ -19,8 +19,7 @@
 #ifndef CAMMS_DEBUG
     #define CAMMS_DEBUG
 #endif
-#define MOTORS_OFF gpio_set_level(GPIO_NUM_39, 0);
-#define MOTORS_ON  gpio_set_level(GPIO_NUM_39, 1);
+
 
 #define FAST_MODE // for the BNO fast mode (400khz)
 
@@ -80,11 +79,6 @@ static void main_task(void* pParameters){
     // watchdog
     esp_task_wdt_add(NULL);
 
-
-    #ifdef SAFE_MODE
-    // add a timer for a camera cmd timeout
-    robot_master_timer_init();
-    #endif
     
     for(;;){
         // Just update yaw regardless
@@ -93,7 +87,18 @@ static void main_task(void* pParameters){
         true_yaw = fmodf(yaw_raw - current_robot.yaw_offset + 360.0f, 360.0f); // prevent negative yaw
         current_robot.yaw = true_yaw;
         RD_UNLOCK
-        // got a command, then start moving
+        // Quickly poll the reset flag to see if timer failed to get semaphore and clear the data struct
+        // Should take less "tries" as the main task has higher priority
+        if(atomic_load(&reset_flag)){
+            // try and take the semaphore, no-block
+            if(xSemaphoreTake(robot_data_semaphore, 0)){
+                atomic_store(&reset_flag, false);
+                robot_data_clr();
+                MOTORS_OFF
+                xSemaphoreGive(robot_data_semaphore);
+            }
+        }
+        // Got a command, then start moving
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
             //ESP_LOGI(TAG, "Got a valid command!");
             // wait for valid camera data
