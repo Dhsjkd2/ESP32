@@ -88,6 +88,7 @@ static void main_task(void* pParameters){
     
     for(;;){
         // Just update yaw regardless
+        bno055_convert_float_euler_h_deg(&yaw_raw);
         RD_LOCK
         true_yaw = fmodf(yaw_raw - current_robot.yaw_offset + 360.0f, 360.0f); // prevent negative yaw
         current_robot.yaw = true_yaw;
@@ -106,8 +107,9 @@ static void main_task(void* pParameters){
                 pb_ostream_t camera_data_stream = pb_ostream_from_buffer(camera_data_buf, CAMERA_BUFFER_SIZE_TX);
                 if(!pb_encode(&camera_data_stream, UndercarriageInfo_fields, &Camera_data_packet)){
                     //ESP_LOGE("Main", "Cannot encode data...");
+                }else{
+                    camera_write(&camera_data_buf[0], camera_data_stream.bytes_written);
                 }
-                camera_write(&camera_data_buf[0], camera_data_stream.bytes_written);
                 // now read the data from the camera
                 current_robot.yaw = true_yaw;
                 current_robot.desired_colour = Camera_CMD.desired_colour;
@@ -145,12 +147,13 @@ static void main_task(void* pParameters){
                 }
                 if(current_robot.robot_move_dir == MOTOR_BRAKE_DIR){
                     MOTORS_BRAKE(current_robot.orientation) 
-                }else if((current_robot.line_dir + current_robot.yaw) == LINE_NOT_FOUND){
+                }else if((current_robot.line_dir) == LINE_NOT_FOUND){
                     move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.orientation);
                 }else{
                     move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.orientation, current_robot.line_dir + current_robot.yaw, true);
                 }
                 xSemaphoreGive(robot_data_semaphore);
+                xSemaphoreGive(xUartMutex);
                 //heap_caps_check_integrity_all(true);
             }
         move_motors();

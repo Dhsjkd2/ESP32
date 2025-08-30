@@ -56,13 +56,13 @@ static PID_context_t ball_pid = {
     .prev_input = 0,
     .T = 0.0f,
     .tau = 0.02f,
-    .outMin = -10.0f
-    .outMax = 10.0f
+    .outMin = -10.0f,
+    .outMax = 10.0f,
     // config
     .p_enabled = true,
     .i_enabled = true,
     .d_enabled = false,
-}
+};
 /* Functions */
 // unfortunately, the c max() function only gives the max of two inputs, meaning we need to implement our own
 // pretty easy fortunately
