@@ -1,6 +1,5 @@
 #include <stdio.h>
 #include <stdint.h>
-#include "driver/gpio.h"
 #include "esp_check.h"
 #include "esp_task_wdt.h"
 #include "esp_system.h"
@@ -26,9 +25,6 @@
 // static + const variables
 const char* reset_tag = "Reset Reason";
 
-// function declarations
-inline void enable_motors(void);
-inline void disable_motors(void);
 
 static void print_reset_reason(){
     esp_reset_reason_t system_reset_cause = esp_reset_reason();

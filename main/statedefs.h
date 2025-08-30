@@ -54,5 +54,6 @@ extern _Atomic bool reset_flag;
 void robot_init(void);
 void robot_data_clr(void);
 void start_robot_data_timer(void);
+void reset_timer(void);
 
 #endif

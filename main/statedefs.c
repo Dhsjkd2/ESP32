@@ -25,13 +25,8 @@ void robot_init(void){
 }
 
 static void robot_data_timeout_callback(TimerHandle_t xTimer){
-    if(xSemaphoreTake(robot_data_semaphore, 0)){
-        robot_data_clr();
-        MOTORS_OFF
-        xSemaphoreGive(robot_data_semaphore);
-    }else{
-        atomic_store(&reset_flag, true);
-    }
+    ESP_LOGI("Command Timeout", "Timeout triggered!");
+    atomic_store(&reset_flag, true);
 }
 
 void start_robot_data_timer(void){
@@ -40,6 +35,7 @@ void start_robot_data_timer(void){
         "command_timeout",
         pdMS_TO_TICKS(MAX_CAMERA_CMD_TIMEOUT_MS),
         pdFALSE,
+        NULL,
         robot_data_timeout_callback
     );
     if(robot_timer == NULL){

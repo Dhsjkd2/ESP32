@@ -7,6 +7,7 @@
     #include <stdbool.h>
     #include "freertos/FreeRTOS.h"
     #include "freertos/timers.h"
+    #include "driver/gpio.h"
     #include "statedefs.h"
     #include "PID.h"
     #include "esp_log.h"
