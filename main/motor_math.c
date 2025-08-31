@@ -161,7 +161,7 @@ void motors_init(){
     // config the motor reset GPIO
     gpio_config_t mtr_rst = {
         .pin_bit_mask = 1ULL << GPIO_NUM_39,
-        .mode = GPIO_MODE_INPUT_OUTPUT,
+        .mode = GPIO_MODE_OUTPUT,
         .pull_up_en = 0,
         .pull_down_en = 1,
     };
