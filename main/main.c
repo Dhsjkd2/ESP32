@@ -87,10 +87,10 @@ static void main_task(void* pParameters){
         RD_UNLOCK
         // Quickly poll the reset flag to see if timer failed to get semaphore and clear the data struct
         // Should take less "tries" as the main task has higher priority
-        if(atomic_load(&reset_flag)){
-            atomic_store(&reset_flag, false);
+        if(atomic_exchange(&reset_flag, false)){
             robot_data_clr();
             MOTORS_OFF
+            ESP_LOGW("Robot timer", "CMD timeout triggered...");
         }
         // Got a command, then start moving
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){

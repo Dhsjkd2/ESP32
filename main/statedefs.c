@@ -59,7 +59,7 @@ void robot_data_clr(void){
     current_robot.x_comp = 0.0f;
     current_robot.y_comp = 0.0f;
     current_robot.running = false;
-    dump_struct_to_console(); // can be commented out. Just for debugging temporarily
+    //dump_struct_to_console(); // can be commented out. Just for debugging temporarily
     RD_UNLOCK
 }
 
@@ -71,7 +71,7 @@ void robot_init(void){
 }
 
 static void robot_data_timeout_callback(TimerHandle_t xTimer){
-    ESP_LOGI("Command Timeout", "Timeout triggered!");
+    //ESP_LOGI("Command Timeout", "Timeout triggered!");
     atomic_store(&reset_flag, true);
 }
 
