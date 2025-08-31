@@ -15,8 +15,8 @@
     #define ORBIT_RADIUS_CM 
     #define DIRECTION_SCALE 1.5
     // macros
-    #define MOTORS_OFF gpio_set_level(GPIO_NUM_39, 0);
-    #define MOTORS_ON  gpio_set_level(GPIO_NUM_39, 1);
+    #define MOTORS_OFF if(!gpio_get_level(GPIO_NUM_39)){gpio_set_level(GPIO_NUM_39, 0);}
+    #define MOTORS_ON  if(!gpio_get_level(GPIO_NUM_39)){gpio_set_level(GPIO_NUM_39, 1);}
 
     typedef enum {
         PID_ENEMY,
