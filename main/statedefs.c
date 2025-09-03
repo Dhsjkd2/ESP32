@@ -3,7 +3,6 @@
 
 current_data_robot_t current_robot = ROBOT_STRUCT_INIT_DEFAULT;
 SemaphoreHandle_t robot_data_semaphore = NULL;
-static TimerHandle_t robot_timer = NULL;
 _Atomic bool reset_flag = false;
 
 static void dump_struct_to_console(void){
@@ -71,28 +70,43 @@ void robot_init(void){
 }
 
 static void robot_data_timeout_callback(TimerHandle_t xTimer){
-    //ESP_LOGI("Command Timeout", "Timeout triggered!");
+    robot_timer_t* pTimer = (robot_timer_t*) pvTimerGetTimerID(xTimer);
+    if(pTimer){
+        // if the timer pointer isn't null
+        pTimer->running = false;
+    }
     atomic_store(&reset_flag, true);
 }
 
-void start_robot_data_timer(void){
+void init_robot_timer(robot_timer_t* pTimer){
     // Setup the timer in one-shot mode
-    robot_timer = xTimerCreate(
+    pTimer->timer = xTimerCreate(
         "command_timeout",
         pdMS_TO_TICKS(MAX_CAMERA_CMD_TIMEOUT_MS),
         pdFALSE,
-        NULL,
+        pTimer,
         robot_data_timeout_callback
     );
-    if(robot_timer == NULL){
+    if(pTimer->timer == NULL){
         ESP_LOGE("Robot timer", "Couldn't initialise camera command timeout timer...");
+        return;
     }
-    xTimerStart(robot_timer, 0);
+    pTimer->running = true;
+    xTimerStart(pTimer->timer, 0);
 }
-
-void reset_timer(void){
-    // Add a guard to see if the timer has been initialised
-    if(robot_timer){
-        xTimerReset(robot_timer, 0);
+void restart_timer(robot_timer_t* pTimer){
+    // can only restart if it isn't running anymore
+    if(pTimer->timer){
+        if(!pTimer->running){
+            xTimerStart(pTimer->timer, 0);
+        }
+    }
+}
+void reset_timer(robot_timer_t* pTimer){
+    // can only reset if it is actually running
+    if(pTimer->timer){
+        if(pTimer->running){
+            xTimerReset(pTimer->timer, 0);
+        }
     }
 }

@@ -76,9 +76,10 @@ static void main_task(void* pParameters){
     esp_task_wdt_add(NULL);
 
     // Initialise robot timer
-    start_robot_data_timer();
-    reset_timer();
+    robot_timer_t robot_timer = {0};
+    init_robot_timer(&robot_timer);
     for(;;){
+        esp_task_wdt_reset();
         // Just update yaw regardless
         bno055_convert_float_euler_h_deg(&yaw_raw);
         RD_LOCK
@@ -89,12 +90,13 @@ static void main_task(void* pParameters){
         // Should take less "tries" as the main task has higher priority
         if(atomic_exchange(&reset_flag, false)){
             robot_data_clr();
+            MOTORS_BRAKE(0)
             MOTORS_OFF
             ESP_LOGW("Robot timer", "CMD timeout triggered...");
         }
         // Got a command, then start moving
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
-            reset_timer();
+            restart_timer(&robot_timer);
             //ESP_LOGI(TAG, "Got a valid command!");
             // wait for valid camera data
             if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS)) && xSemaphoreTake(xUartMutex, UART_MAX_LOCK_TIME)){
@@ -121,6 +123,7 @@ static void main_task(void* pParameters){
                 current_robot.running = Camera_CMD.running;
                 current_robot.desired_threshold = Camera_CMD.desired_threshold;
                 // Check what PID the camera wants
+                // TO-DO: allow camera to set the target yaw
                 switch(Camera_CMD.PID_target){
                     case 0:
                         current_robot.orientation = imu_correction(PID_ENEMY, 0.0f, current_robot.yaw);
@@ -138,7 +141,7 @@ static void main_task(void* pParameters){
                 }   
                 //ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
                 // determine which method to use
-                ESP_LOGI(TAG, "Chosen direction: %f", current_robot.robot_move_dir);
+                //ESP_LOGI(TAG, "Chosen direction: %f", current_robot.robot_move_dir);
                 if(!current_robot.running){
                     // stop motors
                     MOTORS_OFF
@@ -160,6 +163,10 @@ static void main_task(void* pParameters){
         }
         // reset wdt
         esp_task_wdt_reset();
+        if(!robot_timer.running){
+            // timeout was triggered, re-arm timer
+            restart_timer(&robot_timer);
+        }
     }
 }
 

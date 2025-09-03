@@ -178,17 +178,13 @@ void move_polar(float direction, float pwr, float orientation){
     speeds_buf[2] = pwr * sinf((direction + 145.0f) * DEGTORAD) + orientation;
     speeds_buf[3] = pwr * sinf((direction + 35.0f) * DEGTORAD) - orientation;
     // scale the speeds so they do not exceed max duty cycle (1.0f)
-    float scale = pwr / fmaxf(fmaxf(fabsf(speeds_buf[0]), fabsf(speeds_buf[1])), fmaxf(fabsf(speeds_buf[2]), fabsf(speeds_buf[3])));
-    if (scale == 0) scale = 1;
-    for(int i = 0; i < 4; i++){
-        speeds_buf[i] *= scale;
-        speeds_buf[i] = 0.5f + 0.5f * speeds_buf[i]; // scale to 50% duty cycle
-    }
+    float scale = fmaxf(fmaxf(fabsf(speeds_buf[0]), fabsf(speeds_buf[1])), fmaxf(fabsf(speeds_buf[2]), fabsf(speeds_buf[3])));
+
     ESP_LOGI("Move polar", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
-    motora_speed = speeds_buf[0];
-    motorb_speed = speeds_buf[1];
-    motorc_speed = speeds_buf[2];
-    motord_speed = speeds_buf[3];
+    motora_speed = (fabsf(speeds_buf[0]) > 1) ? 0.5f + 0.5f * (speeds_buf[0] / scale) : 0.5f + 0.5f * speeds_buf[0];
+    motorb_speed = (fabsf(speeds_buf[1]) > 1) ? 0.5f + 0.5f * (speeds_buf[1] / scale) : 0.5f + 0.5f * speeds_buf[1];
+    motorc_speed = (fabsf(speeds_buf[2]) > 1) ? 0.5f + 0.5f * (speeds_buf[2] / scale) : 0.5f + 0.5f * speeds_buf[2];
+    motord_speed = (fabsf(speeds_buf[3]) > 1) ? 0.5f + 0.5f * (speeds_buf[3] / scale) : 0.5f + 0.5f * speeds_buf[3];
 }
 void move_vector(float x, float y, float orientation, float line_dir, bool lctrl){
     
@@ -208,19 +204,16 @@ void move_vector(float x, float y, float orientation, float line_dir, bool lctrl
     */
     // scale the speeds so they do not exceed max duty cycle (1.0f)
     float scale = fmaxf(fmaxf(fabsf(speeds_buf[0]), fabsf(speeds_buf[1])), fmaxf(fabsf(speeds_buf[2]), fabsf(speeds_buf[3])));
-    for(int i = 0; i < 4; i++){
-        speeds_buf[i] /= scale;
-        speeds_buf[i] *= correction_motors[i]; // apply the correction for the motors
-        speeds_buf[i] = 0.5f + 0.5f * speeds_buf[i]; // scale to 50% duty cycle
-    }
+
     // apply line control
     if(lctrl){
         line_control(line_dir, &speeds_buf[0], sizeof(speeds_buf) / sizeof(float));
     }
-    motora_speed = speeds_buf[0];
-    motorb_speed = speeds_buf[1];
-    motorc_speed = speeds_buf[2];
-    motord_speed = speeds_buf[3];
+    ESP_LOGI("Move vector", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
+    motora_speed = (fabsf(speeds_buf[0]) > 1) ? 0.5f + 0.5f * (speeds_buf[0] / scale) : 0.5f + 0.5f * speeds_buf[0];
+    motorb_speed = (fabsf(speeds_buf[1]) > 1) ? 0.5f + 0.5f * (speeds_buf[1] / scale) : 0.5f + 0.5f * speeds_buf[1];
+    motorc_speed = (fabsf(speeds_buf[2]) > 1) ? 0.5f + 0.5f * (speeds_buf[2] / scale) : 0.5f + 0.5f * speeds_buf[2];
+    motord_speed = (fabsf(speeds_buf[3]) > 1) ? 0.5f + 0.5f * (speeds_buf[3] / scale) : 0.5f + 0.5f * speeds_buf[3];
 }
 void control(float* speedsBuffer, size_t size){
 
@@ -318,10 +311,10 @@ void speeds_clr(float orientation){
     speeds_buf[3] = orientation;
     // apply scaling to prevent exceeding duty cycle
     float scale = fmaxf(fmaxf(fabsf(speeds_buf[0]), fabsf(speeds_buf[1])), fmaxf(fabsf(speeds_buf[2]), fabsf(speeds_buf[3])));
-    motora_speed = (fabsf(orientation) > 1) ? 0.5f + 0.5f * (speeds_buf[0] / scale) : 0.5f + 0.5f * speeds_buf[0];
-    motorb_speed = (fabsf(orientation) > 1) ? 0.5f - 0.5f * (speeds_buf[1] / scale) : 0.5f - 0.5f * speeds_buf[1];
-    motorc_speed = (fabsf(orientation) > 1) ? 0.5f + 0.5f * (speeds_buf[2] / scale) : 0.5f + 0.5f * speeds_buf[2];
-    motord_speed = (fabsf(orientation) > 1) ? 0.5f - 0.5f * (speeds_buf[3] / scale) : 0.5f - 0.5f * speeds_buf[3];
+    motora_speed = (fabsf(speeds_buf[0]) > 1) ? 0.5f + 0.5f * (speeds_buf[0] / scale) : 0.5f + 0.5f * speeds_buf[0];
+    motorb_speed = (fabsf(speeds_buf[1]) > 1) ? 0.5f - 0.5f * (speeds_buf[1] / scale) : 0.5f - 0.5f * speeds_buf[1];
+    motorc_speed = (fabsf(speeds_buf[2]) > 1) ? 0.5f + 0.5f * (speeds_buf[2] / scale) : 0.5f + 0.5f * speeds_buf[2];
+    motord_speed = (fabsf(speeds_buf[3]) > 1) ? 0.5f - 0.5f * (speeds_buf[3] / scale) : 0.5f - 0.5f * speeds_buf[3];
     //ESP_LOGI("Motors", "IMU correction: %f, Speeds: %f, %f, %f, %f", orientation, motora_speed, motorb_speed, motorc_speed, motord_speed);
 }
 

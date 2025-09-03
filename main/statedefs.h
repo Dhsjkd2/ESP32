@@ -42,6 +42,11 @@ typedef struct {
     float control_loop_freq_hz;
 }robot_diagnostics_t;
 
+typedef struct {
+    TimerHandle_t timer;
+    bool running;
+} robot_timer_t;
+
 extern current_data_robot_t current_robot;
 extern SemaphoreHandle_t robot_data_semaphore;
 extern _Atomic bool reset_flag;
@@ -53,7 +58,8 @@ extern _Atomic bool reset_flag;
 
 void robot_init(void);
 void robot_data_clr(void);
-void start_robot_data_timer(void);
-void reset_timer(void);
+void init_robot_timer(robot_timer_t* pTimer);
+void restart_timer(robot_timer_t* pTimer);
+void reset_timer(robot_timer_t* pTimer);
 
 #endif
