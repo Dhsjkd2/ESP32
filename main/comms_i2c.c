@@ -21,8 +21,8 @@ static void decode_switches(uint8_t mask, void* pOutput){
         }
     }
     if(mask & SW2_MASK){
-        // reset yaw (set current yaw to offset)
-        pOutStruct->yaw_offset = pOutStruct->yaw;
+        // reset yaw 
+        pOutStruct->yaw_offset += pOutStruct->yaw;
     }
 }
 

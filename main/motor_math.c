@@ -173,10 +173,12 @@ void motors_init(){
 void move_polar(float direction, float pwr, float orientation){
     //ESP_LOGI("Motors", "Chose move polar");
     float speeds_buf[4];
+
+    direction = fmodf(direction, 360.0f);
     speeds_buf[0] = pwr * sinf((direction - 35.0f) * DEGTORAD) + orientation;
-    speeds_buf[1] = pwr * sinf((direction - 145.0f) * DEGTORAD) - orientation;
+    speeds_buf[1] = pwr * -sinf((direction - 145.0f) * DEGTORAD) - orientation;
     speeds_buf[2] = pwr * sinf((direction + 145.0f) * DEGTORAD) + orientation;
-    speeds_buf[3] = pwr * sinf((direction + 35.0f) * DEGTORAD) - orientation;
+    speeds_buf[3] = pwr * -sinf((direction + 35.0f) * DEGTORAD) - orientation;
     // scale the speeds so they do not exceed max duty cycle (1.0f)
     float scale = fmaxf(fmaxf(fabsf(speeds_buf[0]), fabsf(speeds_buf[1])), fmaxf(fabsf(speeds_buf[2]), fabsf(speeds_buf[3])));
 

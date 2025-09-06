@@ -118,17 +118,17 @@ static void main_task(void* pParameters){
                 // TO-DO: allow camera to set the target yaw
                 switch(Camera_CMD.PID_target){
                     case 0:
-                        current_robot.orientation = imu_correction(PID_ENEMY, 0.0f, current_robot.yaw);
+                        current_robot.orientation = imu_correction(PID_ENEMY, Camera_CMD.desired_yaw, current_robot.yaw);
                         break;
                     case 1:
-                        current_robot.orientation = imu_correction(PID_DEFAULT, 0.0f, current_robot.yaw);
+                        current_robot.orientation = imu_correction(PID_DEFAULT, Camera_CMD.desired_yaw, current_robot.yaw);
                         break;
                     case 2:
-                        current_robot.orientation = imu_correction(PID_BALL, 0.0f, current_robot.yaw);
+                        current_robot.orientation = imu_correction(PID_BALL, Camera_CMD.desired_yaw, current_robot.yaw);
                         break;
                     default:
                         // If it doesn't exist or smth, just use default 
-                        current_robot.orientation = imu_correction(PID_DEFAULT, 0.0f, current_robot.yaw);
+                        current_robot.orientation = imu_correction(PID_DEFAULT, Camera_CMD.desired_yaw, current_robot.yaw);
                         break;
                 }   
                 //ESP_LOGI("Main", "CMD move direction: %f", current_robot.robot_move_dir);
