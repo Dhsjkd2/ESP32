@@ -76,6 +76,13 @@ static void robot_data_timeout_callback(TimerHandle_t xTimer){
         pTimer->running = false;
     }
     atomic_store(&reset_flag, true);
+    RD_LOCK
+    current_robot.robot_move_dir = -1.0f;
+    current_robot.robot_move_pwr = 0.0f;
+    current_robot.x_comp = 0.0f;
+    current_robot.y_comp = 0.0f;
+    RD_UNLOCK
+    MOTORS_OFF
 }
 
 void init_robot_timer(robot_timer_t* pTimer){

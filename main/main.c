@@ -86,17 +86,9 @@ static void main_task(void* pParameters){
         true_yaw = fmodf(yaw_raw - current_robot.yaw_offset + 360.0f, 360.0f); // prevent negative yaw
         current_robot.yaw = true_yaw;
         RD_UNLOCK
-        // Quickly poll the reset flag to see if timer failed to get semaphore and clear the data struct
-        // Should take less "tries" as the main task has higher priority
-        if(atomic_exchange(&reset_flag, false)){
-            robot_data_clr();
-            MOTORS_BRAKE(0)
-            MOTORS_OFF
-            ESP_LOGW("Robot timer", "CMD timeout triggered...");
-        }
         // Got a command, then start moving
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
-            restart_timer(&robot_timer);
+            reset_timer(&robot_timer);
             //ESP_LOGI(TAG, "Got a valid command!");
             // wait for valid camera data
             if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS)) && xSemaphoreTake(xUartMutex, UART_MAX_LOCK_TIME)){
@@ -153,6 +145,7 @@ static void main_task(void* pParameters){
                 }else if((current_robot.line_dir) == LINE_NOT_FOUND){
                     move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.orientation);
                 }else{
+                    //move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.orientation);
                     move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.orientation, current_robot.line_dir + current_robot.yaw, true);
                 }
                 xSemaphoreGive(robot_data_semaphore);

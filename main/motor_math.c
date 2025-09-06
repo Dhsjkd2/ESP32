@@ -193,9 +193,9 @@ void move_vector(float x, float y, float orientation, float line_dir, bool lctrl
     // need to adjust the constant
     
     speeds_buf[0] = x - y + orientation; 
-    speeds_buf[1] = x + y - orientation;
+    speeds_buf[1] = -x - y - orientation;
     speeds_buf[2] = -x + y + orientation;
-    speeds_buf[3] = -x - y - orientation;
+    speeds_buf[3] = x + y - orientation;
     /*
     speeds_buf[0] = x * cosf(35.0f * DEGTORAD) + y * -sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
     speeds_buf[1] = x * cosf(35.0f * DEGTORAD) + y * sinf(35.0f * DEGTORAD) + yaw * CORRECTION_RATE;
