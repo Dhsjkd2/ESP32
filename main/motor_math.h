@@ -45,7 +45,7 @@
 #define DRIBBLER_DELAY_MS
 #define ARM_TIME 500
 //useful macros
-#define PW_TO_DC(X) ((1/DRIBBLER_TARGET_FREQ) * X) * 100
+#define PW_TO_DC(X) (X / (1/DRIBBLER_TARGET_FREQ)) * 100
 #define CONSTRAIN(x, low, high) ((x < low) ? low: (x > high) ? high: x)
 #define SMOOTHSTEP(t) (t * t * (3.0f - 2.0f * t)) // t is the time constant, must be invoked like SMOOTHSTEP(CONSTRAIN(x, 0, 1))
 // lower bound inclusive, upperbound exclusive (needed for infamously good motor maths formula :3)
@@ -77,7 +77,7 @@ void speeds_clr(float orientation); // clears the speeds to a default value, use
 // Will use group_id = 1 (other MPCWM block)
 // Note: the dribbler only needs a 50hz signal
 void dribbler_init(void); // basically the servo.attach() function, but custom :3
-void set_speed(int tmsec); // just a decorator over the set pwm
+void set_dribbler_speed(float dc); // just a decorator over the set pwm
 
 
 #endif

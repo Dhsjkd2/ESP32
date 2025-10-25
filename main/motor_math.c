@@ -176,17 +176,17 @@ void move_polar(float direction, float pwr, float orientation){
 
     direction = fmodf(direction, 360.0f);
     speeds_buf[0] = pwr * sinf((direction - 35.0f) * DEGTORAD) + orientation;
-    speeds_buf[1] = pwr * -sinf((direction - 145.0f) * DEGTORAD) - orientation;
+    speeds_buf[1] = pwr * sinf((direction - 145.0f) * DEGTORAD) - orientation;
     speeds_buf[2] = pwr * sinf((direction + 145.0f) * DEGTORAD) + orientation;
-    speeds_buf[3] = pwr * -sinf((direction + 35.0f) * DEGTORAD) - orientation;
+    speeds_buf[3] = pwr * sinf((direction + 35.0f) * DEGTORAD) - orientation;
     // scale the speeds so they do not exceed max duty cycle (1.0f)
     float scale = fmaxf(fmaxf(fabsf(speeds_buf[0]), fabsf(speeds_buf[1])), fmaxf(fabsf(speeds_buf[2]), fabsf(speeds_buf[3])));
 
     ESP_LOGI("Move polar", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
-    motora_speed = (fabsf(speeds_buf[0]) > 1) ? 0.5f + 0.5f * (speeds_buf[0] / scale) : 0.5f + 0.5f * speeds_buf[0];
-    motorb_speed = (fabsf(speeds_buf[1]) > 1) ? 0.5f + 0.5f * (speeds_buf[1] / scale) : 0.5f + 0.5f * speeds_buf[1];
-    motorc_speed = (fabsf(speeds_buf[2]) > 1) ? 0.5f + 0.5f * (speeds_buf[2] / scale) : 0.5f + 0.5f * speeds_buf[2];
-    motord_speed = (fabsf(speeds_buf[3]) > 1) ? 0.5f + 0.5f * (speeds_buf[3] / scale) : 0.5f + 0.5f * speeds_buf[3];
+    motora_speed = (fabsf(scale) == 0) ? 0.5f + 0.5f * speeds_buf[0] : 0.5f + 0.5f * ((speeds_buf[0] / scale)* pwr);
+    motorb_speed = (fabsf(scale) == 0) ? 0.5f + 0.5f * speeds_buf[1] : 0.5f + 0.5f * ((speeds_buf[1] / scale) * pwr);
+    motorc_speed = (fabsf(scale) == 0) ? 0.5f + 0.5f * speeds_buf[2] : 0.5f + 0.5f * ((speeds_buf[2] / scale) * pwr);
+    motord_speed = (fabsf(scale) == 0) ? 0.5f + 0.5f * speeds_buf[3] : 0.5f + 0.5f * ((speeds_buf[3] / scale) * pwr);
 }
 void move_vector(float x, float y, float orientation, float line_dir, bool lctrl){
     
@@ -219,10 +219,10 @@ void move_vector(float x, float y, float orientation, float line_dir, bool lctrl
         line_control(line_dir, &speeds_buf[0], sizeof(speeds_buf) / sizeof(float));
     }
     ESP_LOGI("Move vector", "Speeds: %f, %f, %f, %f", speeds_buf[0], speeds_buf[1], speeds_buf[2], speeds_buf[3]);
-    motora_speed = (fabsf(speeds_buf[0]) > 1) ? 0.5f + 0.5f * (speeds_buf[0] / scale) : 0.5f + 0.5f * speeds_buf[0];
-    motorb_speed = (fabsf(speeds_buf[1]) > 1) ? 0.5f + 0.5f * (speeds_buf[1] / scale) : 0.5f + 0.5f * speeds_buf[1];
-    motorc_speed = (fabsf(speeds_buf[2]) > 1) ? 0.5f + 0.5f * (speeds_buf[2] / scale) : 0.5f + 0.5f * speeds_buf[2];
-    motord_speed = (fabsf(speeds_buf[3]) > 1) ? 0.5f + 0.5f * (speeds_buf[3] / scale) : 0.5f + 0.5f * speeds_buf[3];
+    motora_speed = (fabsf(scale) == 0) ? 0.5f + 0.5f * speeds_buf[0] : 0.5f + 0.5f * (speeds_buf[0] / scale);
+    motorb_speed = (fabsf(scale) == 0) ? 0.5f + 0.5f * speeds_buf[1] : 0.5f + 0.5f * (speeds_buf[1] / scale);
+    motorc_speed = (fabsf(scale) == 0) ? 0.5f + 0.5f * speeds_buf[2] : 0.5f + 0.5f * (speeds_buf[2] / scale);
+    motord_speed = (fabsf(scale) == 0) ? 0.5f + 0.5f * speeds_buf[3] : 0.5f + 0.5f * (speeds_buf[3] / scale);
 }
 void control(float* speedsBuffer, size_t size){
 
@@ -235,11 +235,28 @@ void update_speeds(float* pMtrSpeeds){
     motord_speed = *(pMtrSpeeds + 3);
 }
 
-void set_speed(int pw){
-    // since most are controlled like a servo, we need to control with pulse width rather than duty cycle.
-    // to be used ONLY with the dribbler function, though realistically *could* be used with the motors (to no merit however)
-    // NEEDS TO BE TESTED
-    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(dribbler_comparator, (uint32_t) (PW_TO_DC(pw) * PERIOD_TICKS/100)));
+static void set_speed(float pwmsec){
+    // Convert ms to seconds
+    float pulse_width_s = pwmsec / 1000.0f;
+
+    // Convert seconds to ticks using your configured resolution
+    // DRIBBLER_RESOLUTION = ticks per second
+    uint32_t compare_ticks = (uint32_t)(pulse_width_s * (float)DRIBBLER_RESOLUTION);
+
+    // Clamp to timer period
+    if (compare_ticks >= DRIBBLER_TICKS)
+        compare_ticks = DRIBBLER_TICKS - 1;
+
+    // Apply to comparator
+    ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(dribbler_comparator, compare_ticks));
+}
+
+// Decorator function
+void set_dribbler_speed(float dc){
+    // Convert duty cycle percentage to pulse width in milliseconds
+    float pulse_width_ms = (dc / 100.0f) * (1.0f / DRIBBLER_TARGET_FREQ) * 1000.0f;
+
+    set_speed(pulse_width_ms);
 }
 
 void dribbler_init(void){
@@ -286,15 +303,9 @@ void dribbler_init(void){
     ESP_ERROR_CHECK(mcpwm_timer_enable(dribbler_timer));
     ESP_ERROR_CHECK(mcpwm_timer_start_stop(dribbler_timer, MCPWM_TIMER_START_NO_STOP));
 
-    
-    vTaskDelay(pdMS_TO_TICKS(50)); // need a small delay before sending arming sequence
-    // arming sequence
-    // Send lowest throttle signal, then send max throttle signal, then don't send any signal (no throttle)
-    set_speed(1);
-    vTaskDelay(pdMS_TO_TICKS(500));
-    set_speed(2);
-    vTaskDelay(pdMS_TO_TICKS(500));
     set_speed(0);
+    vTaskDelay(pdMS_TO_TICKS(53));
+    set_speed(200);
 }
 
 void speeds_clr(float orientation){

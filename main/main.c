@@ -167,6 +167,15 @@ void app_main(void)
 {
 
     //puts("Starting main task...\n");
-    xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
+    //xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
 
+    dribbler_init();
+    
+    for(;;){
+        set_dribbler_speed(100);
+        vTaskDelay(pdMS_TO_TICKS(500));
+        set_dribbler_speed(200);
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+    
 }
