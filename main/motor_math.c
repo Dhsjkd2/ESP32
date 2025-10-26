@@ -236,18 +236,14 @@ void update_speeds(float* pMtrSpeeds){
 }
 
 static void set_speed(float pwmsec){
-    // Convert ms to seconds
-    float pulse_width_s = pwmsec / 1000.0f;
+    if (pwmsec < 1.0f) pwmsec = 1.0f;
+    if (pwmsec > 2.0f) pwmsec = 2.0f;
 
-    // Convert seconds to ticks using your configured resolution
-    // DRIBBLER_RESOLUTION = ticks per second
+    const float pulse_width_s = pwmsec * 1e-3f;
     uint32_t compare_ticks = (uint32_t)(pulse_width_s * (float)DRIBBLER_RESOLUTION);
 
-    // Clamp to timer period
-    if (compare_ticks >= DRIBBLER_TICKS)
-        compare_ticks = DRIBBLER_TICKS - 1;
+    if (compare_ticks >= DRIBBLER_TICKS) compare_ticks = DRIBBLER_TICKS - 1;
 
-    // Apply to comparator
     ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(dribbler_comparator, compare_ticks));
 }
 
@@ -303,9 +299,17 @@ void dribbler_init(void){
     ESP_ERROR_CHECK(mcpwm_timer_enable(dribbler_timer));
     ESP_ERROR_CHECK(mcpwm_timer_start_stop(dribbler_timer, MCPWM_TIMER_START_NO_STOP));
 
-    set_speed(0);
+    // set initial PW to 2ms
+    set_speed(2.0f);
+    
+    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 1, true));
+    vTaskDelay(pdMS_TO_TICKS(1580));
+    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 1, false));
+
+    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 0, true));
     vTaskDelay(pdMS_TO_TICKS(53));
-    set_speed(200);
+    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 0, false));
+    
 }
 
 void speeds_clr(float orientation){
