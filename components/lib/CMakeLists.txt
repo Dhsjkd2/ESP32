@@ -1,3 +1,3 @@
-idf_component_register(SRCS "bno055.c" "eeprom.c" "stusb4710.c"
+idf_component_register(SRCS "ADNS9800.c" "TCA9534.c" "bno055.c" "eeprom.c" "stusb4710.c" "ADNS9800.c"
                         REQUIRES esp_driver_gpio
                         INCLUDE_DIRS ".")
