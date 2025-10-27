@@ -49,6 +49,12 @@
 #define REG_SROM_Load_Burst                      0x62
 #define REG_Pixel_Burst                          0x64
 
+// Device pins (placeholders for now)
+#define ADNS9800_PIN_MISO     GPIO_NUM_5
+#define ADNS9800_PIN_MOSI     GPIO_NUM_23
+#define ADNS9800_PIN_SCK      GPIO_NUM_18
+#define ADNS9800_PIN_CS       GPIO_NUM_19
+
 // Typedef to store overview of mouse movement
 typedef struct {
     int delta_x;

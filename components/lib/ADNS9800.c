@@ -1,5 +1,8 @@
 #include "ADNS9800.h"
 
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+
 // firmware
 static unsigned char firmware_data[3070] = {
     0x03, 0xa4, 0x6e, 0x16, 0x6d, 0x89, 0x3e, 0xfe, 0x5f, 0x1c, 0xb8, 0xf2, 0x47, 0x0c, 0x7b,
@@ -211,7 +214,9 @@ static unsigned char firmware_data[3070] = {
 
 // create helper functions to unpack the data from the ADNS9800 and process it
 
-
+static spi_bus_config_t adns_bus_settings = {
+    
+};
 
 static void adns9800_task(void *arg){
 
