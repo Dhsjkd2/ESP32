@@ -2,6 +2,8 @@
 
 #include "driver/spi_master.h"
 #include "driver/gpio.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 // firmware
 static unsigned char firmware_data[3070] = {
@@ -213,6 +215,7 @@ static unsigned char firmware_data[3070] = {
 };
 
 static spi_device_handle_t adns9800_spi;
+static semaphore_handle_t adns9800_data_semaphore = NULL;
 
 // create helper functions to unpack the data from the ADNS9800 and process it
 
@@ -240,6 +243,11 @@ void adns9800_init(){
 
     // Configure mode to burst read (polling)
 
+    // Initialise data semaphore
+    if(adns9800_data_semaphore == NULL){
+        adns9800_data_semaphore = xSemaphoreCreateMutex();
+        xSemaphoreGive(adns9800_data_semaphore);
+    }
     // Create task to read data periodically
     xTaskCreate(adns9800_task, "Mouse task", 2048, &adns9800_spi, 5, NULL);
 }
