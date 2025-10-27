@@ -219,7 +219,7 @@ static spi_device_handle_t adns9800_spi;
 
 
 static void adns9800_task(void *arg){
-
+    spi_device_handle_t spi = *(spi_device_handle_t*)arg;
     for(;;){
         // read data from sensor + process
         vTaskDelay(pdMS_TO_TICKS(10)); // read every 10ms
@@ -241,6 +241,7 @@ void adns9800_init(){
     // Configure mode to burst read (polling)
 
     // Create task to read data periodically
+    xTaskCreate(adns9800_task, "Mouse task", 2048, &adns9800_spi, 5, NULL);
 }
 
 void adns9800_reset(){
