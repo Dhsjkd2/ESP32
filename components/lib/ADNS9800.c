@@ -212,11 +212,11 @@ static unsigned char firmware_data[3070] = {
     0x5a, 0x36, 0xcf, 0x1c, 0xba, 0xf6, 0x4d, 0xdb, 0x35, 0xf3
 };
 
+static spi_device_handle_t adns9800_spi;
+
 // create helper functions to unpack the data from the ADNS9800 and process it
 
-static spi_bus_config_t adns_bus_settings = {
-    
-};
+
 
 static void adns9800_task(void *arg){
 
@@ -228,7 +228,14 @@ static void adns9800_task(void *arg){
 
 void adns9800_init(){
     // Init SPI peripheral
-
+    spi_bus_config_t bus_settings = {
+    
+    };
+    spi_device_interface_config_t adns_dev_settings = {
+        
+    };
+    ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus_settings, 1));
+    ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &adns_dev_settings, &adns9800_spi));
     // Init sensor, upload firmware
 
     // Configure mode to burst read (polling)
