@@ -6,6 +6,8 @@
 #include "freertos/task.h"
 
 // firmware
+static unsigned char firmware_length = 3070;
+
 static unsigned char firmware_data[3070] = {
     0x03, 0xa4, 0x6e, 0x16, 0x6d, 0x89, 0x3e, 0xfe, 0x5f, 0x1c, 0xb8, 0xf2, 0x47, 0x0c, 0x7b,
     0x74, 0x6a, 0x56, 0x0f, 0x7d, 0x76, 0x71, 0x4b, 0x0c, 0x97, 0xb6, 0xcf, 0xfd, 0x78, 0x72,
@@ -219,10 +221,20 @@ static semaphore_handle_t adns9800_data_semaphore = NULL;
 
 // create helper functions to unpack the data from the ADNS9800 and process it
 
+static void inline adns9800_read_burst(){
+    // Lower CS
 
+    // Write 0x50 to Motion_Burst register
+
+    // Wait for 1 frame 15us
+
+    // Read 14 bytes (Bytes 2 - 5 -> dX and dY motion)
+
+    // Write any value to 0x02 to clear residual motion 
+}
 
 static void adns9800_task(void *arg){
-    spi_device_handle_t spi = *(spi_device_handle_t*)arg;
+    
     for(;;){
         // read data from sensor + process
         vTaskDelay(pdMS_TO_TICKS(10)); // read every 10ms
@@ -232,16 +244,63 @@ static void adns9800_task(void *arg){
 void adns9800_init(){
     // Init SPI peripheral
     spi_bus_config_t bus_settings = {
-    
+        .miso_io_num = ADNS9800_PIN_MISO,
+        .mosi_io_num = ADNS9800_PIN_MOSI,
+        .sclk_io_num = ADNS9800_PIN_SCK,
+        .quadwp_io_num = -1,
+        .quadhd_io_num = -1,
+        .max_transfer_sz = ADNS9800_SPI_MAX_TRANSFER_SIZE,
     };
     spi_device_interface_config_t adns_dev_settings = {
-        
+        .clock_speed_hz = ADNS9800_SPI_CLOCK_HZ,
+        .mode = 3, // Uses SPI mode 3
+        .spics_io_num = ADNS9800_PIN_CS,
+        .queue_size = ADNS9800_SPI_QUEUE_SIZE,
+        .command_bits = 8,
+        .address_bits = 8,
     };
-    ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus_settings, 1));
-    ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &adns_dev_settings, &adns9800_spi));
+    ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus_settings, SPI_DMA_CH_AUTO));
+    ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &adns_dev_settings, NULL));
+
     // Init sensor, upload firmware
 
-    // Configure mode to burst read (polling)
+    // Write 0x5a to Power_Up_Reset register
+
+    // Wait 50ms to boot
+
+    // Read registers from 0x02 to 0x06 (clear them)
+
+    // Write 0x02 to Configuration_IV register (3Kb SROM mode)
+
+    // Write 0x1d to SROM_Enable register
+
+    // Wait 10ms (1 frame)
+
+    // Write 0x18 to SROM_Enable register to download
+
+
+    // Send all bytes of the firmware
+    spi_transaction_t data = {
+        .length = 8,
+    };
+
+    unsigned char c;
+    for(int i = 1; i < firmware_length; i++){
+        c = (unsigned char)firmware_data[i];
+        spi_device_transmit(adns9800_spi, )
+        
+        // Wait 15us
+    }
+
+    // End comms
+
+    // Enable laser
+
+    // Extra configs
+
+    // Disable Snap_Angle mode
+
+    // Read SROM_ID to verify the firmware is legit (If it is not 0x00, it means the firmware is being used)
 
     // Initialise data semaphore
     if(adns9800_data_semaphore == NULL){

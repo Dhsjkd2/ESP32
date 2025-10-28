@@ -55,6 +55,11 @@
 #define ADNS9800_PIN_SCK      GPIO_NUM_18
 #define ADNS9800_PIN_CS       GPIO_NUM_19
 
+// Device config settings
+#define ADNS9800_SPI_CLOCK_HZ    2000000 // 2 MHz
+#define ADNS9800_SPI_QUEUE_SIZE 
+#define ADNS9800_SPI_MAX_TRANSFER_SIZE   
+
 // Typedef to store overview of mouse movement
 typedef struct {
     int delta_x;
