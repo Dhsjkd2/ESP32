@@ -302,13 +302,14 @@ void dribbler_init(void){
     // set initial PW to 2ms
     set_speed(2.0f);
     
+    // Documentation issue: Must set level to -1 to release properly
     ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 1, true));
     vTaskDelay(pdMS_TO_TICKS(1580));
-    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 1, false));
+    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, -1, false));
 
     ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 0, true));
     vTaskDelay(pdMS_TO_TICKS(53));
-    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 0, false));
+    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, -1, false));
     
 }
 
