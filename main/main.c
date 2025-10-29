@@ -114,6 +114,7 @@ static void main_task(void* pParameters){
                 current_robot.control = Camera_CMD.control;
                 current_robot.running = Camera_CMD.running;
                 current_robot.desired_threshold = Camera_CMD.desired_threshold;
+                current_robot.dribbler_dc = Camera_data_packet.dribbler_speed;
                 // Check what PID the camera wants
                 // TO-DO: allow camera to set the target yaw
                 switch(Camera_CMD.PID_target){
@@ -148,6 +149,9 @@ static void main_task(void* pParameters){
                     //move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.orientation);
                     move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.orientation, current_robot.line_dir + current_robot.yaw, true);
                 }
+                // After moving, process dribbler (and other less critical stuff)
+                set_dribbler_speed(current_robot.dribbler_dc);
+
                 xSemaphoreGive(robot_data_semaphore);
                 xSemaphoreGive(xUartMutex);
                 //heap_caps_check_integrity_all(true);
@@ -165,22 +169,6 @@ static void main_task(void* pParameters){
 
 void app_main(void)
 {
-
-    //puts("Starting main task...\n");
-    //xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
-    ESP_LOGI("Main", "Starting dribbler test");
-    dribbler_init();
-    int increment = 2;
-    int counter = 0;
-    for(;;){
-        if(counter == 100){
-            increment = -2;
-        }else if(counter == 0){
-            increment = 2;
-        }
-        set_dribbler_speed((float) counter);
-        vTaskDelay(pdMS_TO_TICKS(100));
-        counter = counter + increment;
-    }
-    
+    puts("Starting main task...\n");
+    xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
 }

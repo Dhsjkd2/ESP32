@@ -34,6 +34,8 @@ typedef struct {
     // leds
     uint32_t desired_colour;
     float desired_threshold; // line sensor threshold
+    // dribbler
+    float dribbler_dc;
 } current_data_robot_t;
 
 typedef struct {
