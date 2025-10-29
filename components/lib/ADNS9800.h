@@ -50,15 +50,15 @@
 #define REG_Pixel_Burst                          0x64
 
 // Device pins (placeholders for now)
-#define ADNS9800_PIN_MISO     GPIO_NUM_5
-#define ADNS9800_PIN_MOSI     GPIO_NUM_23
-#define ADNS9800_PIN_SCK      GPIO_NUM_18
-#define ADNS9800_PIN_CS       GPIO_NUM_19
+#define ADNS9800_PIN_MISO     GPIO_NUM_10
+#define ADNS9800_PIN_MOSI     GPIO_NUM_46
+#define ADNS9800_PIN_SCK      GPIO_NUM_11
+#define ADNS9800_PIN_CS       GPIO_NUM_9
 
 // Device config settings
 #define ADNS9800_SPI_CLOCK_HZ    2000000 // 2 MHz
-#define ADNS9800_SPI_QUEUE_SIZE 
-#define ADNS9800_SPI_MAX_TRANSFER_SIZE   
+#define ADNS9800_SPI_QUEUE_SIZE 7
+#define ADNS9800_SPI_MAX_TRANSFER_SIZE   128
 
 // Typedef to store overview of mouse movement
 typedef struct {

@@ -168,14 +168,19 @@ void app_main(void)
 
     //puts("Starting main task...\n");
     //xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
-
+    ESP_LOGI("Main", "Starting dribbler test");
     dribbler_init();
-    
+    int increment = 2;
+    int counter = 0;
     for(;;){
-        set_dribbler_speed(100);
-        vTaskDelay(pdMS_TO_TICKS(500));
-        set_dribbler_speed(200);
-        vTaskDelay(pdMS_TO_TICKS(500));
+        if(counter == 100){
+            increment = -2;
+        }else if(counter == 0){
+            increment = 2;
+        }
+        set_dribbler_speed((float) counter);
+        vTaskDelay(pdMS_TO_TICKS(100));
+        counter = counter + increment;
     }
     
 }

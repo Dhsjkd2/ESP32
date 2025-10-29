@@ -42,6 +42,9 @@
 // these are defined to prevent overheating, given in dc %
 #define MIN_DRIBBLER_SPEED 20
 #define MAX_DRIBBLER_SPEED 70
+#define DRIBBLER_MIN_MS  1.0f
+#define DRIBBLER_MAX_MS  2.0f
+
 #define DRIBBLER_DELAY_MS
 #define ARM_TIME 500
 //useful macros

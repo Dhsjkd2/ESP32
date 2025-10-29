@@ -236,8 +236,9 @@ void update_speeds(float* pMtrSpeeds){
 }
 
 static void set_speed(float pwmsec){
-    if (pwmsec < 1.0f) pwmsec = 1.0f;
-    if (pwmsec > 2.0f) pwmsec = 2.0f;
+    if (pwmsec == 0.0f)     pwmsec = 0.0f;
+    else if (pwmsec < 1.0f) pwmsec = 1.0f;
+    else if (pwmsec > 2.0f) pwmsec = 2.0f;
 
     const float pulse_width_s = pwmsec * 1e-3f;
     uint32_t compare_ticks = (uint32_t)(pulse_width_s * (float)DRIBBLER_RESOLUTION);
@@ -249,14 +250,34 @@ static void set_speed(float pwmsec){
 
 // Decorator function
 void set_dribbler_speed(float dc){
-    // Convert duty cycle percentage to pulse width in milliseconds
-    float pulse_width_ms = (dc / 100.0f) * (1.0f / DRIBBLER_TARGET_FREQ) * 1000.0f;
+    // clamp
+    if (dc < 0.0f)   dc = 0.0f;
+    if (dc > 100.0f) dc = 100.0f;
+
+    // linear map over [DRIBBLER_MIN_MS, DRIBBLER_MAX_MS]
+    float pulse_width_ms = DRIBBLER_MIN_MS + (dc / 100.0f) * (DRIBBLER_MAX_MS - DRIBBLER_MIN_MS);
 
     set_speed(pulse_width_ms);
 }
 
+static inline void gen_actions_pwm_active_high(void) {
+  // Normal PWM: HIGH at EMPTY, LOW at COMPARE
+  ESP_ERROR_CHECK(mcpwm_generator_set_action_on_timer_event(
+      dribbler_generator,
+      MCPWM_GEN_TIMER_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP,
+                                   MCPWM_TIMER_EVENT_EMPTY,
+                                   MCPWM_GEN_ACTION_HIGH)));
+  ESP_ERROR_CHECK(mcpwm_generator_set_action_on_compare_event(
+      dribbler_generator,
+      MCPWM_GEN_COMPARE_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP,
+                                     dribbler_comparator,
+                                     MCPWM_GEN_ACTION_LOW)));
+}
+
+
+
 void dribbler_init(void){
-    
+    vTaskDelay(pdMS_TO_TICKS(2000)); // KEY FIX: 1 second delay is enough for ESC to disregard erroneous blip
     // setup timer, comparators, generator, operator 
     // basically the same thing as the set_pwm_dc function but strictly for the dribbler
     memset(&dribbler_timer, 0, sizeof(dribbler_timer));
@@ -276,6 +297,7 @@ void dribbler_init(void){
         .intr_priority = 0,
     };
     mcpwm_comparator_config_t dribbler_comparator_config = {
+        .flags.update_cmp_on_tez = true,
         .intr_priority = 0,
     };
     mcpwm_generator_config_t dribbler_generator_config = {
@@ -292,25 +314,29 @@ void dribbler_init(void){
     ESP_ERROR_CHECK(mcpwm_new_generator(dribbler_operator, &dribbler_generator_config, &dribbler_generator));
 
     // set compare + timer actions
-    ESP_ERROR_CHECK(mcpwm_generator_set_action_on_timer_event(dribbler_generator, MCPWM_GEN_TIMER_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP, MCPWM_TIMER_EVENT_EMPTY, MCPWM_GEN_ACTION_HIGH)));
-    ESP_ERROR_CHECK(mcpwm_generator_set_action_on_compare_event(dribbler_generator, MCPWM_GEN_COMPARE_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP, dribbler_comparator, MCPWM_GEN_ACTION_LOW)));
+    ESP_ERROR_CHECK(mcpwm_generator_set_action_on_timer_event(dribbler_generator, MCPWM_GEN_TIMER_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP, MCPWM_TIMER_EVENT_EMPTY, MCPWM_GEN_ACTION_LOW)));
+    ESP_ERROR_CHECK(mcpwm_generator_set_action_on_compare_event(dribbler_generator, MCPWM_GEN_COMPARE_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP, dribbler_comparator, MCPWM_GEN_ACTION_KEEP)));
 
     // start timer
     ESP_ERROR_CHECK(mcpwm_timer_enable(dribbler_timer));
     ESP_ERROR_CHECK(mcpwm_timer_start_stop(dribbler_timer, MCPWM_TIMER_START_NO_STOP));
 
-    // set initial PW to 2ms
-    set_speed(2.0f);
     
-    // Documentation issue: Must set level to -1 to release properly
+    // Documentation issue: Must set level to -1 to release properly while hold_on is still set to true
     ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 1, true));
-    vTaskDelay(pdMS_TO_TICKS(1580));
-    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, -1, false));
+    vTaskDelay(pdMS_TO_TICKS(1534));
+    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, -1, true));
 
     ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 0, true));
     vTaskDelay(pdMS_TO_TICKS(53));
-    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, -1, false));
-    
+
+    set_speed(1.5f);
+
+    gen_actions_pwm_active_high();
+
+    ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, -1, true));
+
+    vTaskDelay(pdMS_TO_TICKS(10));
 }
 
 void speeds_clr(float orientation){
