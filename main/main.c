@@ -114,7 +114,7 @@ static void main_task(void* pParameters){
                 current_robot.control = Camera_CMD.control;
                 current_robot.running = Camera_CMD.running;
                 current_robot.desired_threshold = Camera_CMD.desired_threshold;
-                current_robot.dribbler_dc = Camera_data_packet.dribbler_speed;
+                current_robot.dribbler_dc = Camera_CMD.dribbler_speed;
                 // Check what PID the camera wants
                 // TO-DO: allow camera to set the target yaw
                 switch(Camera_CMD.PID_target){
@@ -146,8 +146,8 @@ static void main_task(void* pParameters){
                 }else if((current_robot.line_dir) == LINE_NOT_FOUND){
                     move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.orientation);
                 }else{
-                    //move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.orientation);
-                    move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.orientation, current_robot.line_dir + current_robot.yaw, true);
+                    move_polar(current_robot.robot_move_dir, current_robot.robot_move_pwr, current_robot.orientation);
+                    //move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.orientation, current_robot.line_dir + current_robot.yaw, true);
                 }
                 // After moving, process dribbler (and other less critical stuff)
                 set_dribbler_speed(current_robot.dribbler_dc);

@@ -321,6 +321,7 @@ void dribbler_init(void){
     ESP_ERROR_CHECK(mcpwm_timer_enable(dribbler_timer));
     ESP_ERROR_CHECK(mcpwm_timer_start_stop(dribbler_timer, MCPWM_TIMER_START_NO_STOP));
 
+    // Team I4C dribbler ESC arming code - First team to do it without Arduino lol
     
     // Documentation issue: Must set level to -1 to release properly while hold_on is still set to true
     ESP_ERROR_CHECK(mcpwm_generator_set_force_level(dribbler_generator, 1, true));
