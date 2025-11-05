@@ -299,6 +299,10 @@ void adns9800_init(){
     // Extra configs
 
     // Disable Snap_Angle mode
+    
+    // Configure CPI to max (0x29 to register 0x0f)
+    
+    // 	(Maybe) Program custom framerate?
 
     // Read SROM_ID to verify the firmware is legit (If it is not 0x00, it means the firmware is being used)
 
