@@ -81,6 +81,7 @@ static void robot_data_timeout_callback(TimerHandle_t xTimer){
     current_robot.robot_move_pwr = 0.0f;
     current_robot.x_comp = 0.0f;
     current_robot.y_comp = 0.0f;
+    current_robot.dribbler_dc = 0.0f;
     RD_UNLOCK
     MOTORS_OFF
 }

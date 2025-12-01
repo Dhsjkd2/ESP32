@@ -150,8 +150,7 @@ static void main_task(void* pParameters){
                     //move_vector(current_robot.x_comp, current_robot.y_comp, current_robot.orientation, current_robot.line_dir + current_robot.yaw, true);
                 }
                 // After moving, process dribbler (and other less critical stuff)
-                set_dribbler_speed(current_robot.dribbler_dc);
-
+                set_dribbler_speed(current_robot.dribbler_dc * 100.0f);
                 xSemaphoreGive(robot_data_semaphore);
                 xSemaphoreGive(xUartMutex);
                 //heap_caps_check_integrity_all(true);
