@@ -1,4 +1,5 @@
 #include "statedefs.h"
+#include "motor_math.h"
 
 
 current_data_robot_t current_robot = ROBOT_STRUCT_INIT_DEFAULT;
@@ -84,6 +85,7 @@ static void robot_data_timeout_callback(TimerHandle_t xTimer){
     current_robot.dribbler_dc = 0.0f;
     RD_UNLOCK
     MOTORS_OFF
+    set_dribbler_speed(0.0f);
 }
 
 void init_robot_timer(robot_timer_t* pTimer){
