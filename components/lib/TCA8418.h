@@ -2,6 +2,8 @@
 #define TCA8418_H
 
     #include <stdint.h>
+    // I2C Addr
+    #define TCA8418_ADDR 0x34               ///< TCA8418 I2C address (7-bit)
 
     // Register map
     #define TCA8418_REG_CFG 0x01             ///< Configuration register
@@ -77,21 +79,16 @@
     #define TCA8418_REG_LCK_EC_KLEC_2 0x04   ///< Key event count bit 2
     #define TCA8418_REG_LCK_EC_KLEC_1 0x02   ///< Key event count bit 1
     #define TCA8418_REG_LCK_EC_KLEC_0 0x01   ///< Key event count bit 0
-    // Pin definitions
-    #define LIGHTGATE_F
-    #define LIGHTGATE_B
+    // Pin definitions 
+    #define LIGHTGATE_F COL9
+    #define LIGHTGATE_B COL8
+    #define PD_FAULT COL7
 
-    // Rows and columns
-    #define ROW0
+    // Rows and columns ()
+    #define ROW0 
     #define ROW1
     #define ROW2
     #define COL0
     #define COL1
-
-    // Typedefs
-    typedef struct {
-        uint8_t addr;
-        
-    } TCA8418_init_t;
 
 #endif
