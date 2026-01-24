@@ -221,6 +221,19 @@ static SemaphoreHandle_t adns9800_data_semaphore = NULL;
 
 // create helper functions to unpack the data from the ADNS9800 and process it
 
+static void spi_send_data(uint8_t reg_addr, uint8_t* data_inx, size_t len){
+    spi_transaction_t t;
+    esp_err_t ret;
+    memset(&t, 0, sizeof(t));
+    t.length = (len + 1) * 8; // in bits
+    if((len + 1) * 8 <= 32){
+        t.flags |= SPI_TRANS_USE_TXDATA;
+    }
+    t.tx_buffer = data;
+    ret = spi_device_polling_transmit(adns9800_spi, &t);
+    assert(ret == ESP_OK);
+}
+
 static void inline adns9800_read_burst(){
     // Lower CS
 
@@ -234,14 +247,13 @@ static void inline adns9800_read_burst(){
 }
 
 static void adns9800_task(void *arg){
-    
+    mouse_movement_t* pMouseData = (mouse_movement_t*)arg;
     for(;;){
         // read data from sensor + process
-        vTaskDelay(pdMS_TO_TICKS(10)); // read every 10ms
     }
 }
 
-void adns9800_init(){
+void adns9800_init(mouse_movement_t* pMouseData){
     // Init SPI peripheral
     spi_bus_config_t bus_settings = {
         .miso_io_num = ADNS9800_PIN_MISO,
@@ -312,7 +324,7 @@ void adns9800_init(){
         xSemaphoreGive(adns9800_data_semaphore);
     }
     // Create task to read data periodically
-    xTaskCreate(adns9800_task, "Mouse task", 2048, &adns9800_spi, 5, NULL);
+    xTaskCreate(adns9800_task, "Mouse task", 2048, pMouseData, 5, NULL);
 }
 
 void adns9800_reset(){

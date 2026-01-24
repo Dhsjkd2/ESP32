@@ -23,9 +23,9 @@ static PID_context_t default_pid = {
 };
 
 static PID_context_t goal_pid = {
-    .kp = 0.5f,
-    .ki = 0.01f,
-    .kd = 0.02f,
+    .kp = 0.05f,
+    .ki = 0.2f,
+    .kd = 0.5f,
     .differentiator = 0,
     .integrator = 0,
     .limMaxInt = 10.0f,

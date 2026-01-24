@@ -67,7 +67,7 @@ typedef struct {
     int dist; // Euclidian distance moved from origin
 } mouse_movement_t;
 
-void adns9800_init(); // Initialise the sensor + spawns task to read data and process
+void adns9800_init(mouse_movement_t* pMouseData); // Initialise the sensor + spawns task to read data and process
 
 void adns9800_reset(); // Resets the accumulated movement
 
