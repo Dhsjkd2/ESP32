@@ -230,8 +230,14 @@ static void spi_send_data(uint8_t reg_addr, uint8_t* data_inx, size_t len){
         t.flags |= SPI_TRANS_USE_TXDATA;
     }
     t.tx_buffer = data;
+    gpio_set_level(ADNS9800_PIN_CS, 0); // Lower CS
     ret = spi_device_polling_transmit(adns9800_spi, &t);
+    gpio_set_level(ADNS9800_PIN_CS, 1); // Raise CS
     assert(ret == ESP_OK);
+}
+
+static void spi_read_data(){
+    
 }
 
 static void inline adns9800_read_burst(){
@@ -249,11 +255,24 @@ static void inline adns9800_read_burst(){
 static void adns9800_task(void *arg){
     mouse_movement_t* pMouseData = (mouse_movement_t*)arg;
     for(;;){
-        // read data from sensor + process
+        // read burst data
+
+        // discard all data except X and Y movement data
+
+        // combine lower and upper bytes
+
+        // calculate the displacement in mm (considering CPI and convert to mm)
+
+        // update the mouse data structure (use semaphore to protect access)
+
+        // delay (can be tweaked to measure how much has changed)
+
     }
 }
 
 void adns9800_init(mouse_movement_t* pMouseData){
+    // Init CS pin
+    gpio_set_direction(ADNS9800_PIN_CS, GPIO_MODE_OUTPUT);
     // Init SPI peripheral
     spi_bus_config_t bus_settings = {
         .miso_io_num = ADNS9800_PIN_MISO,
