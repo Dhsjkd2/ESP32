@@ -99,7 +99,46 @@ void readTCA(){
     // Reads the state from the GPIOs and the keypad
     uint8_t TCA_addr_r = TCA8418_ADDR << 1 | READ;
     uint8_t TCA_addr_w = TCA8418_ADDR << 1 | WRITE;
+    uint8_t event_num = 0;
+    master_read(&TCA_handle, TCA8418_ADDR, TCA8418_REG_KEY_LCK_EC, &event_num, 1);
+    event_num &= 0x0F;
 
+    if(event_num > 0){
+        uint8_t events;
+        master_read(&TCA_handle, TCA8418_ADDR, TCA8418_REG_KEY_EVENT_A, &events, 1);
+        // Handle the key pressed
+        for (size_t i = 0; i < event_num; i++)
+        {
+            char output[64];
+
+            uint8_t key = events & 0x7F;
+            bool pressed = events & 0x80;
+
+            key--;  // convert to 0-based index if intended
+
+            snprintf(
+                output,
+                sizeof(output),
+                "%s%d\tC: %d",
+                pressed ? "Pressed\tR:  " : "Released\tR: ",
+                key / 10,
+                key % 10
+            );
+
+            ESP_LOGI("TCA8418", "Key event: %s", output);
+        }
+        
+    }
+
+    uint8_t gpio_stat = 0;
+    master_read(&TCA_handle, TCA8418_ADDR, TCA8418_REG_GPIO_DAT_STAT_3, &gpio_stat, 1);
+
+    if(!(gpio_stat & (1 << 0))){
+        // Obstacle detected in back sensor
+    }
+    if(!(gpio_stat & (1 << 1))){
+        // Obstacle detected in front sensor
+    }
 }
 
 

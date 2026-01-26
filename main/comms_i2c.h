@@ -73,6 +73,7 @@ typedef enum {
 
 // FUNCTIONS
 void bno_comms_init(i2c_port_t port);
+void readTCA();
 void I2C_comms_init();
 void init_bno055(struct bno055_t* bno055);
 s8 bno055_read(u8 addr, u8 reg_addr, u8* reg_data, u8 cnt);

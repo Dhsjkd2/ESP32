@@ -175,5 +175,6 @@ void app_main(void)
     for(;;){
         ESP_LOGI("App Main", "Main task running...");
         vTaskDelay(pdMS_TO_TICKS(1000));
+        readTCA();
     }
 }
