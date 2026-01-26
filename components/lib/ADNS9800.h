@@ -1,5 +1,5 @@
 #ifndef ADNS9800_H
-#define ADNS9800_H"
+#define ADNS9800_H
 
 // Registers
 #define REG_Product_ID                           0x00

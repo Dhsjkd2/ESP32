@@ -4,6 +4,7 @@
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include <string.h>
 
 // firmware
 static unsigned char firmware_length = 3070;
@@ -229,7 +230,7 @@ static void spi_send_data(uint8_t reg_addr, uint8_t* data_inx, size_t len){
     if((len + 1) * 8 <= 32){
         t.flags |= SPI_TRANS_USE_TXDATA;
     }
-    t.tx_buffer = data;
+    t.tx_buffer = data_inx;
     gpio_set_level(ADNS9800_PIN_CS, 0); // Lower CS
     ret = spi_device_polling_transmit(adns9800_spi, &t);
     gpio_set_level(ADNS9800_PIN_CS, 1); // Raise CS

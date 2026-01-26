@@ -169,5 +169,11 @@ static void main_task(void* pParameters){
 void app_main(void)
 {
     puts("Starting main task...\n");
-    xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
+    //xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
+    I2C_comms_init();
+
+    for(;;){
+        ESP_LOGI("App Main", "Main task running...");
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
 }

@@ -10,7 +10,7 @@ Initialise process:
 4. write 0x07 to keypad/gpio config register 2 (0x1E)
 5. write 0x00 to keypad/gpio config register 3 (0x1F)
 
-This configures all pins as GPI except our defined keypad rows and columns.
+This configures all pins as GPI except our defined keypad rows and columns. 
 
 */
 
@@ -19,6 +19,5 @@ Read key event process + GPI:
 
 1.
 2.
-
 
 */

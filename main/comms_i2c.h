@@ -11,6 +11,7 @@
 #include "bno055.h"
 #include "stusb4710.h"
 #include "TCA9534.h"
+#include "TCA8418.h"
 #include "statedefs.h"
 #include "esp_log.h"
 #include "esp_check.h"

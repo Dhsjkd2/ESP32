@@ -8,92 +8,100 @@ i2c_master_bus_handle_t master_bus_handle;
 LineData line_sensor_data_raw;
 SemaphoreHandle_t xLineMutex = NULL;
 
-static void decode_switches(uint8_t mask, void* pOutput){
-    // note this does not decode sw3 and sw4 as they are user defined
-    // this function is also NOT thread-safe, must be called within a lock
-    current_data_robot_t* pOutStruct = (current_data_robot_t*) pOutput;
-    if(mask & SW1_MASK){
-        // start/stop switch
-        if(pOutStruct->running){
-            pOutStruct->running = false;
-        }else{
-            pOutStruct->running = true;
-        }
-    }
-    if(mask & SW2_MASK){
-        // reset yaw 
-        pOutStruct->yaw_offset += pOutStruct->yaw;
-    }
-}
-
-static void drive_outputs(uint8_t pin){
-    uint8_t addr_w = TCA9534_ADDR << 1 | WRITE;
-    uint8_t output_reg_port = TCA9534_REGISTER_OUTPUT_PORT;
-    uint8_t P0_mask = 0xFE;
-    uint8_t P1_mask = 0xFD;
-    uint8_t CLR_mask = 0xFF;
-    switch (pin){
-        case 0x00:
-            // set P0 to low
-            i2c_operation_job_t set_output_1[5] = {
-                {.command = I2C_MASTER_CMD_START},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_w, .total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &output_reg_port, .total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &P0_mask, . total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_STOP}
-            };
-            i2c_master_execute_defined_operations(TCA_handle, set_output_1, sizeof(set_output_1) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(350));
-            break;
-        case 0x01:
-            // set P1 to low
-            i2c_operation_job_t set_output_2[5] = {
-                {.command = I2C_MASTER_CMD_START},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_w, .total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &output_reg_port, .total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &P1_mask, .total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_STOP}
-            };
-            i2c_master_execute_defined_operations(TCA_handle, set_output_2, sizeof(set_output_2) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(350));
-            break;
-        case 0x02:
-            // set both outputs high (reset)
-            i2c_operation_job_t set_output_clr[5] = {
-                {.command = I2C_MASTER_CMD_START},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &addr_w, .total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &output_reg_port, .total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &CLR_mask, .total_bytes = 1}},
-                {.command = I2C_MASTER_CMD_STOP}
-            };
-            i2c_master_execute_defined_operations(TCA_handle, set_output_clr, sizeof(set_output_clr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(350));
-            break;
-        default:
-            // We only have two rows :/
-            ESP_LOGE("TCA", "Can't set pin %u", pin);
-            break;
-    }
-}
-
-static void get_button_states(uint8_t* button_mask) {
-    uint8_t TCA_addr_r = TCA9534_ADDR << 1 | READ;
-    uint8_t TCA_addr_w = TCA9534_ADDR << 1 | WRITE;
-    uint8_t reg_read = TCA9534_REGISTER_INPUT_PORT;
-    uint8_t dummy = 0;
-    i2c_operation_job_t get_buttons[] = {
-        {.command = I2C_MASTER_CMD_START}, 
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &TCA_addr_w, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_read, .total_bytes = 1}},
+s8 master_write(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size){
+    // write addr | w, register addr, data
+    // add a check if reg_addr is null, and if so, reduce the transaction by one write
+    // assume a 7 bit address without carrying the r/w bit
+    uint8_t dev_addr_w = dev_addr << 1 | WRITE;
+    i2c_operation_job_t write_instr[] = {
         {.command = I2C_MASTER_CMD_START},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &TCA_addr_r, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = &dummy, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = button_mask, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_STOP}
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_w, .total_bytes = 1}}, 
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_addr, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = reg_data, .total_bytes = size}},
+        {.command = I2C_MASTER_CMD_STOP},
     };
-    esp_err_t ret = i2c_master_execute_defined_operations(TCA_handle, get_buttons, sizeof(get_buttons)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(150));
+
+    esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, write_instr, sizeof(write_instr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(640));
     if(ret != ESP_OK){
         ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
-        ESP_LOGE("TCA", "Cannot read buttons states. E: %s", esp_err_to_name(ret));
+        ESP_LOGE("MASTER I2C", "MASTER WRITE FAILED");
+    }
+    return ret;
+}
+
+// this is NOT to be used for the RP2040
+s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size){
+    // write addr | w, register addr, data, start, addr | r, read
+    // add a check if reg_addr is null, and if so, reduce the transaction by two writes (during the read and write sections)
+    uint8_t dev_addr_w = dev_addr << 1 | WRITE;
+    uint8_t dev_addr_r = dev_addr << 1 | READ;
+    i2c_operation_job_t read_instr[] = {
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_w, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_addr, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_START},
+        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_r, .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = size - 1}},
+        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = (reg_data + size - 1), .total_bytes = 1}},
+        {.command = I2C_MASTER_CMD_STOP},
+    };
+
+    esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, read_instr, sizeof(read_instr)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(640));
+    if(ret != ESP_OK){
+        ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
+        ESP_LOGE("MASTER I2C", "MASTER READ FAILED");
+    }
+    return ret;
+}
+
+static void TCA8418_init(){
+    /*
+    Initialise process:
+
+    1. write 0x80 to configuration register (0x01) to enable auto-increment for R/W
+    2. send start again (to apply auto increment)
+    3. write 0x03 to keypad/gpio config register 1 (0x1D)
+    4. write 0x07 to keypad/gpio config register 2 (0x1E)
+    5. write 0x00 to keypad/gpio config register 3 (0x1F)
+
+    This configures all pins as GPI except our defined keypad rows and columns. 
+
+    */
+    uint8_t TCA_addr_r = TCA8418_ADDR << 1 | READ;
+    uint8_t TCA_addr_w = TCA8418_ADDR << 1 | WRITE;
+    uint8_t conf[] = {TCA8418_REG_CFG, 0x80};
+    uint8_t keypad_conf[] = {TCA8418_REG_KP_GPIO_1, 0x03, 0x07, 0x00};
+    uint8_t key_event_conf[] = {TCA8418_REG_GPI_EM_1, 0xFF, 0xFF, 0xFF};
+    uint8_t reset_gpio[] = {TCA8418_REG_GPIO_DIR_1, 0x00, 0x00, 0x00};
+    uint8_t intrpt_mask[] = {TCA8418_REG_GPIO_INT_EN_1, 0xFF, 0xFF, 0xFF}; // Enable interrupts on all GPIOs
+    uint8_t intrpt_conf[] = {TCA8418_REG_GPIO_INT_LVL_1, 0x00, 0x00, 0x00}; // Set all interrupts to trigger on high-low
+    uint8_t clr_intr[] = {TCA8418_REG_INT_STAT, 0x03};
+    uint8_t throwaway[3] = {0};
+    esp_err_t ret = 0;
+
+    // Initialise everything
+    ret += master_write(&TCA_handle, TCA8418_ADDR, conf[0], &conf[1], sizeof(conf)/sizeof(uint8_t) - 1);
+    ret += master_write(&TCA_handle, TCA8418_ADDR, reset_gpio[0], &reset_gpio[1], sizeof(reset_gpio)/sizeof(uint8_t) - 1);
+    ret += master_write(&TCA_handle, TCA8418_ADDR, key_event_conf[0], &key_event_conf[1], sizeof(reset_gpio)/sizeof(uint8_t) -1);
+    ret += master_write(&TCA_handle, TCA8418_ADDR, intrpt_conf[0], &intrpt_conf[1], sizeof(intrpt_conf)/sizeof(uint8_t) - 1);
+    ret += master_write(&TCA_handle, TCA8418_ADDR, intrpt_mask[0], &intrpt_mask[1], sizeof(intrpt_mask)/sizeof(uint8_t) - 1);
+    ret += master_write(&TCA_handle, TCA8418_ADDR, keypad_conf[0], &keypad_conf[1], sizeof(keypad_conf)/sizeof(uint8_t) - 1);
+    // Flush internal buffer
+    ret += master_read(&TCA_handle, TCA8418_ADDR, TCA8418_REG_KEY_EVENT_A, &throwaway[0], 3);
+    ret += master_write(&TCA_handle, TCA8418_ADDR, clr_intr[0], &clr_intr[1], sizeof(clr_intr)/sizeof(uint8_t) - 1);
+
+    if (ret != ESP_OK){
+        ESP_LOGE("TCA", "TCA8418 INIT FAILED");
     }
 }
+
+void readTCA(){
+    // Reads the state from the GPIOs and the keypad
+    uint8_t TCA_addr_r = TCA8418_ADDR << 1 | READ;
+    uint8_t TCA_addr_w = TCA8418_ADDR << 1 | WRITE;
+
+}
+
 
 static void xMainI2CTask(void* pParameters){
     // task tag
@@ -102,7 +110,7 @@ static void xMainI2CTask(void* pParameters){
     // counter
     uint8_t loop_counter = 0;
     // clear buttons
-    drive_outputs(0x02);
+    //drive_outputs(0x02);
     current_data_robot_t* pRobotData = (current_data_robot_t*) pParameters;
     uint8_t mask_0 = 0;
     uint8_t mask_1 = 0;
@@ -118,12 +126,12 @@ static void xMainI2CTask(void* pParameters){
         // check buttons
         /* [Sw1: Start/stop] [Sw2: yaw reset] [Sw3: user defined] [Sw4: user defined] */
         uint8_t in0 = 0xff, in1 = 0xff;
-        drive_outputs(0x00);
+        //drive_outputs(0x00);
         vTaskDelay(pdMS_TO_TICKS(1));
-        get_button_states(&in0);
-        drive_outputs(0x01);
-        get_button_states(&in1);
-        drive_outputs(0x02);
+        //get_button_states(&in0);
+        //drive_outputs(0x01);
+        //get_button_states(&in1);
+        //drive_outputs(0x02);
         // Need to actually invert the masks, as 0 means pressed and 1 means not pressed
         result = ((((~in1) >> 2) & 0x03) << 2) | (((~in0) >> 2) & 0x03);
         RD_LOCK
@@ -133,7 +141,7 @@ static void xMainI2CTask(void* pParameters){
         }
         #endif
         pRobotData->buttons_mask = result;
-        decode_switches(result, pRobotData); // look for start/stop + reset yaw
+        //decode_switches(result, pRobotData); // look for start/stop + reset yaw
         RD_UNLOCK
 
         // check if the Pi wants to change the line sensor settings (colour, threshold, etc.)
@@ -257,7 +265,7 @@ void I2C_comms_init(){
     };
 
     ret += i2c_new_master_bus(&i2c_mst_config, &master_bus_handle);
-    
+    /*
     i2c_device_config_t stusb_config = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
         .scl_speed_hz = 400 * 1000,
@@ -275,6 +283,7 @@ void I2C_comms_init(){
     }
     vTaskDelay(pdMS_TO_TICKS(1));
     i2c_master_bus_rm_device(STUSB_handle); // Delete STUSB4710 handle when we finish setting it up
+    */
     i2c_device_config_t TCA_config = {
         .device_address = I2C_DEVICE_ADDRESS_NOT_USED,
         .scl_speed_hz = 400 * 1000,
@@ -282,19 +291,11 @@ void I2C_comms_init(){
     };
 
     ESP_ERROR_CHECK(i2c_master_bus_add_device(master_bus_handle, &TCA_config, &TCA_handle));
-    uint8_t TCA_ADDR_W = TCA9534_ADDR << 1 | WRITE;
-    uint8_t config_reg_port = TCA9534_REGISTER_CONFIGURATION;
-    uint8_t config_all_inputs = 0xFC;
-    // Configure everything as input except the rows
-    i2c_operation_job_t TCA_init[] = {
-        {.command = I2C_MASTER_CMD_START},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &TCA_ADDR_W, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &config_reg_port, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = false, .data = &config_all_inputs, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_STOP},
-    };
-    ret += i2c_master_execute_defined_operations(TCA_handle, TCA_init, sizeof(TCA_init)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(150));
+    
+    TCA8418_init();
+
     // create mutex
+    
     if(xLineMutex == NULL){
         xLineMutex = xSemaphoreCreateMutex();
         xSemaphoreGive(xLineMutex);
@@ -308,7 +309,7 @@ void I2C_comms_init(){
     ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
     // create the FreeRTOS task
     const char * NameTask = "I2C Main";
-    xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 3, NULL);
+    //xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 3, NULL);
     if(ret != ESP_OK){
         ESP_LOGE("I2C Master", "Comms init failed");
     }else{
@@ -404,54 +405,8 @@ s8 bno055_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt){
 void bno055_delay_ms(u32 tmsec){
     vTaskDelay(pdMS_TO_TICKS(tmsec));
 }
-// The following read/write functions are pretty generic, used for the master I2C bus as there *shouldn* be anything specific
-// NOTE: if there are no registers, pass NULL for the reg_addr parameters
-// NOT TO BE USED FOR PICO
-s8 master_write(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size){
-    // write addr | w, register addr, data
-    // add a check if reg_addr is null, and if so, reduce the transaction by one write
-    // assume a 7 bit address without carrying the r/w bit
-    uint8_t dev_addr_w = dev_addr << 1 | WRITE;
-    i2c_operation_job_t write_instr[] = {
-        {.command = I2C_MASTER_CMD_START},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_w, .total_bytes = 1}}, 
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_addr, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = reg_data, .total_bytes = size}},
-        {.command = I2C_MASTER_CMD_STOP},
-    };
 
-    esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, write_instr, sizeof(write_instr) / sizeof(i2c_operation_job_t), pdMS_TO_TICKS(640));
-    if(ret != ESP_OK){
-        ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
-        ESP_LOGE("MASTER I2C", "MASTER WRITE FAILED");
-    }
-    return ret;
-}
 
-// this is NOT to be used for the RP2040
-s8 master_read(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size){
-    // write addr | w, register addr, data, start, addr | r, read
-    // add a check if reg_addr is null, and if so, reduce the transaction by two writes (during the read and write sections)
-    uint8_t dev_addr_w = dev_addr << 1 | WRITE;
-    uint8_t dev_addr_r = dev_addr << 1 | READ;
-    i2c_operation_job_t read_instr[] = {
-        {.command = I2C_MASTER_CMD_START},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_w, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &reg_addr, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_START},
-        {.command = I2C_MASTER_CMD_WRITE, .write = {.ack_check = true, .data = &dev_addr_r, .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_ACK_VAL, .data = reg_data, .total_bytes = size - 1}},
-        {.command = I2C_MASTER_CMD_READ, .read = {.ack_value = I2C_NACK_VAL, .data = (reg_data + size - 1), .total_bytes = 1}},
-        {.command = I2C_MASTER_CMD_STOP},
-    };
-
-    esp_err_t ret = i2c_master_execute_defined_operations(*dev_handle, read_instr, sizeof(read_instr)/sizeof(i2c_operation_job_t), pdMS_TO_TICKS(640));
-    if(ret != ESP_OK){
-        ESP_ERROR_CHECK(i2c_master_bus_reset(master_bus_handle));
-        ESP_LOGE("MASTER I2C", "MASTER READ FAILED");
-    }
-    return ret;
-}
 
 s8 pico_read(u8* reg_data, u8* checksum, size_t size){
     uint8_t addr_r = PICO_ADDR << 1 | READ;
