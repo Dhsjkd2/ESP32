@@ -76,6 +76,7 @@ static void TCA8418_init(){
     uint8_t intrpt_mask[] = {TCA8418_REG_GPIO_INT_EN_1, 0xFF, 0xFF, 0xFF}; // Enable interrupts on all GPIOs
     uint8_t intrpt_conf[] = {TCA8418_REG_GPIO_INT_LVL_1, 0x00, 0x00, 0x00}; // Set all interrupts to trigger on high-low
     uint8_t clr_intr[] = {TCA8418_REG_INT_STAT, 0x03};
+        uint8_t disable_pu[] = {TCA8418_REG_GPIO_PULL_2, 0x80, 0xFF}; // All input pins have internal pull ups because by default pins are set to inputs.
     uint8_t throwaway[3] = {0};
     esp_err_t ret = 0;
 
@@ -86,6 +87,7 @@ static void TCA8418_init(){
     ret += master_write(&TCA_handle, TCA8418_ADDR, intrpt_conf[0], &intrpt_conf[1], sizeof(intrpt_conf)/sizeof(uint8_t) - 1);
     ret += master_write(&TCA_handle, TCA8418_ADDR, intrpt_mask[0], &intrpt_mask[1], sizeof(intrpt_mask)/sizeof(uint8_t) - 1);
     ret += master_write(&TCA_handle, TCA8418_ADDR, keypad_conf[0], &keypad_conf[1], sizeof(keypad_conf)/sizeof(uint8_t) - 1);
+    ret += master_write(&TCA_handle, TCA8418_ADDR, disable_pu[0], &disable_pu[1], sizeof(disable_pu)/sizeof(uint8_t) - 1);
     // Flush internal buffer
     ret += master_read(&TCA_handle, TCA8418_ADDR, TCA8418_REG_KEY_EVENT_A, &throwaway[0], 3);
     ret += master_write(&TCA_handle, TCA8418_ADDR, clr_intr[0], &clr_intr[1], sizeof(clr_intr)/sizeof(uint8_t) - 1);
@@ -136,11 +138,13 @@ void readTCA(){
     uint8_t gpio_stat = 0;
     master_read(&TCA_handle, TCA8418_ADDR, TCA8418_REG_GPIO_DAT_STAT_3, &gpio_stat, 1);
 
-    if(!(gpio_stat & (1 << 0))){
+    if(!(gpio_stat & (1 << (17 % 8)))){
         // Obstacle detected in back sensor
+        ESP_LOGI("TCA", "Obstacle detected in back!");
     }
-    if(!(gpio_stat & (1 << 1))){
+    if(!(gpio_stat & (1 << (16 % 8)))){
         // Obstacle detected in front sensor
+        ESP_LOGI("TCA", "Obstacle detected in front!");
     }
 }
 
