@@ -16,6 +16,7 @@
 #include "esp_log.h"
 #include "esp_check.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "esp_err.h"
 // protobuf stuff
@@ -64,17 +65,19 @@ typedef struct {
 }config_settings_t;
 
 typedef enum {
-    SWITCH_1=0x02,
-    SWITCH_2=0x08,
-    SWITCH_3=0x01,
-    SWITCH_4=0x04,
-}button_state_t;
+    YAW_RST,
+    BUTTON_2,
+    BUTTON_3,
+    BUTTON_4,
+    BUTTON_5,
+    BUTTON_6
+}button_event_t;
 
 
 // FUNCTIONS
 void bno_comms_init(i2c_port_t port);
 void readTCA();
-void I2C_comms_init();
+QueueHandle_t I2C_comms_init();
 void init_bno055(struct bno055_t* bno055);
 s8 bno055_read(u8 addr, u8 reg_addr, u8* reg_data, u8 cnt);
 s8 bno055_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);

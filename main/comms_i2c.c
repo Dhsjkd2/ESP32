@@ -7,6 +7,13 @@ static i2c_master_dev_handle_t TCA_handle;
 i2c_master_bus_handle_t master_bus_handle;
 LineData line_sensor_data_raw;
 SemaphoreHandle_t xLineMutex = NULL;
+QueueHandle_t queue;
+
+static button_event_t key_events[3][2] = {
+    {BUTTON_2, YAW_RST},
+    {BUTTON_3, BUTTON_4},
+    {BUTTON_5, BUTTON_6},
+};
 
 s8 master_write(i2c_master_dev_handle_t* dev_handle, u8 dev_addr, u8 reg_addr, u8* reg_data, size_t size){
     // write addr | w, register addr, data
@@ -97,6 +104,11 @@ static void TCA8418_init(){
     }
 }
 
+static void send_btn_event(button_event_t evnt){
+    // 10ms max timeout, otherwise ignore button
+    xQueueSend(queue, &evnt, pdMS_TO_TICKS(10));
+}
+
 void readTCA(){
     // Reads the state from the GPIOs and the keypad
     uint8_t TCA_addr_r = TCA8418_ADDR << 1 | READ;
@@ -120,7 +132,7 @@ void readTCA(){
             bool pressed = events & 0x80;
 
             key--;  // convert to 0-based index if intended
-
+            /*
             snprintf(
                 output,
                 sizeof(output),
@@ -131,6 +143,12 @@ void readTCA(){
             );
 
             ESP_LOGI("TCA8418", "Key event: %s", output);
+            */
+
+            button_event_t current_event = key_events[key % 10][key / 10];
+            ESP_LOGI("Buttons", "Detected event: %d", current_event);
+            send_btn_event(current_event);
+
         }
         
     }
@@ -140,11 +158,11 @@ void readTCA(){
 
     if(!(gpio_stat & (1 << (17 % 8)))){
         // Obstacle detected in back sensor
-        ESP_LOGI("TCA", "Obstacle detected in back!");
+        //ESP_LOGI("TCA", "Obstacle detected in back!");
     }
     if(!(gpio_stat & (1 << (16 % 8)))){
         // Obstacle detected in front sensor
-        ESP_LOGI("TCA", "Obstacle detected in front!");
+        //ESP_LOGI("TCA", "Obstacle detected in front!");
     }
 }
 
@@ -169,26 +187,7 @@ static void xMainI2CTask(void* pParameters){
         memset(&line_data[0], 0, PICO_PACKET_SIZE_MAX);
         calculated_checksum = 0;
         line_data_checksum = 0;
-        // check buttons
-        /* [Sw1: Start/stop] [Sw2: yaw reset] [Sw3: user defined] [Sw4: user defined] */
-        uint8_t in0 = 0xff, in1 = 0xff;
-        //drive_outputs(0x00);
-        vTaskDelay(pdMS_TO_TICKS(1));
-        //get_button_states(&in0);
-        //drive_outputs(0x01);
-        //get_button_states(&in1);
-        //drive_outputs(0x02);
-        // Need to actually invert the masks, as 0 means pressed and 1 means not pressed
-        result = ((((~in1) >> 2) & 0x03) << 2) | (((~in0) >> 2) & 0x03);
-        RD_LOCK
-        #ifdef I2C_MASTER_DEBUG
-        if(result != pRobotData->buttons_mask){
-            //ESP_LOGI(TAG, "Buttons changed: 0x%02x -> 0x%02x", pRobotData->buttons_mask, result);
-        }
-        #endif
-        pRobotData->buttons_mask = result;
-        //decode_switches(result, pRobotData); // look for start/stop + reset yaw
-        RD_UNLOCK
+
 
         // check if the Pi wants to change the line sensor settings (colour, threshold, etc.)
         uint8_t data[PICO_PACKET_SIZE_MAX] = {0};
@@ -240,8 +239,10 @@ static void xMainI2CTask(void* pParameters){
             #endif
             RD_UNLOCK
         }
+        // Scan buttons
+        readTCA();
         /* -- End main logic -- */
-        loop_counter = (loop_counter + 1) % BUTTONS_SAMPLE_CNT;
+        
         // reset wdt
         esp_task_wdt_reset();
     }
@@ -298,7 +299,7 @@ void bno_comms_init(i2c_port_t port){
 // 2 ways to add devices: 
 // 1) add them from parameters
 // 2) use the get handle() method and add them when we initialise the actual
-void I2C_comms_init(){
+QueueHandle_t I2C_comms_init(){
     esp_err_t ret = 0;
     
     i2c_master_bus_config_t i2c_mst_config = {
@@ -353,14 +354,17 @@ void I2C_comms_init(){
         .scl_wait_us = 750
     };
     ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
+    // Create the button event queue, max 6 elements
+    queue = xQueueCreate(6, sizeof(button_event_t));
     // create the FreeRTOS task
     const char * NameTask = "I2C Main";
-    //xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 3, NULL);
+    xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 3, NULL);
     if(ret != ESP_OK){
         ESP_LOGE("I2C Master", "Comms init failed");
     }else{
         ESP_LOGI("I2C Master", "Comms init success!");
     }
+    return queue;
 }
 
 void init_bno055(struct bno055_t *bno055){

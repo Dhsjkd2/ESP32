@@ -60,17 +60,17 @@ static void main_task(void* pParameters){
     // init bno055
     volatile float yaw_raw = 0.0f;
     volatile float true_yaw = 0.0f;
+    volatile float yaw_offset = 0.0f;
     bno_comms_init(BNO055_PORT);
     struct bno055_t config_settings = {0};
     init_bno055(&config_settings);
     // determine initial offset
-    RD_LOCK
-    bno055_convert_float_euler_h_deg(&(current_robot.yaw_offset));
-    RD_UNLOCK
+    
+    bno055_convert_float_euler_h_deg(&yaw_offset);
     //ESP_LOGI(TAG, "Yaw offset: %f", yaw_offset);
 
     // create main I2C bus task
-    I2C_comms_init();
+    QueueHandle_t btn_event_queue = I2C_comms_init();
 
     // watchdog
     esp_task_wdt_add(NULL);
@@ -82,11 +82,11 @@ static void main_task(void* pParameters){
         esp_task_wdt_reset();
         // Just update yaw regardless
         bno055_convert_float_euler_h_deg(&yaw_raw);
-        RD_LOCK
-        true_yaw = fmodf(yaw_raw - current_robot.yaw_offset + 360.0f, 360.0f); // prevent negative yaw
-        current_robot.yaw = true_yaw;
-        RD_UNLOCK
+        true_yaw = fmodf(yaw_raw - yaw_offset + 360.0f, 360.0f); // prevent negative yaw
         // Got a command, then start moving
+        ESP_LOGI(TAG, "True yaw: %f", true_yaw);
+        vTaskDelay(pdMS_TO_TICKS(100));
+        /*
         if(xSemaphoreTake(xCameraTaskMain, portMAX_DELAY)){
             reset_timer(&robot_timer);
             //ESP_LOGI(TAG, "Got a valid command!");
@@ -94,7 +94,8 @@ static void main_task(void* pParameters){
             if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS)) && xSemaphoreTake(xUartMutex, UART_MAX_LOCK_TIME)){
                 // populate camera data struct
                 uint8_t camera_data_buf[CAMERA_BUFFER_SIZE_TX] = {0};
-                Camera_data_packet.button_states = current_robot.buttons_mask;
+                Camera_data_packet.goal_yellow = ;
+                Camera_data_packet.goal_blue = ;
                 Camera_data_packet.line_dir = current_robot.line_dir;
                 Camera_data_packet.line_dist = current_robot.line_dist;
                 Camera_data_packet.yaw = current_robot.yaw;
@@ -155,7 +156,28 @@ static void main_task(void* pParameters){
                 xSemaphoreGive(xUartMutex);
                 //heap_caps_check_integrity_all(true);
             }
-        move_motors();
+            move_motors();
+            
+        }
+        */
+        button_event_t current_event;
+        if(xQueueReceive(btn_event_queue, &current_event, 0)){
+            switch(current_event){
+                case YAW_RST:
+                    bno055_convert_float_euler_h_deg(&yaw_offset);
+                    ESP_LOGI("YAW_RST", "Reset yaw offset to %f", yaw_offset);
+                    break;
+                case BUTTON_2:
+                    break;
+                case BUTTON_3:
+                    break;
+                case BUTTON_4:
+                    break;
+                case BUTTON_5:
+                    break;
+                case BUTTON_6:
+                    break;
+            }
         }
         // reset wdt
         esp_task_wdt_reset();
@@ -169,12 +191,14 @@ static void main_task(void* pParameters){
 void app_main(void)
 {
     puts("Starting main task...\n");
-    //xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
+    xTaskCreatePinnedToCore(main_task, "Main Task", 16000, NULL, configMAX_PRIORITIES - 1, NULL, 0);
+    /*
     I2C_comms_init();
-
+    
     for(;;){
         ESP_LOGI("App Main", "Main task running...");
         vTaskDelay(pdMS_TO_TICKS(500));
         readTCA();
     }
+    */
 }

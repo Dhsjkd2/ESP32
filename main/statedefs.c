@@ -40,8 +40,6 @@ static void dump_struct_to_console(void){
              current_robot.yaw,
              current_robot.orientation);
 
-    // Buttons
-    ESP_LOGI(TAG, "Buttons mask=0x%02X", current_robot.buttons_mask);
 
     // LEDs
     ESP_LOGI(TAG, "LEDs: desired_colour=0x%08" PRIX32 ", threshold=%.2f",

@@ -7,6 +7,9 @@
 #include "freertos/semphr.h"
 #include "utils.h"
 // one struct to store all the robot data
+
+
+
 typedef struct {
     // Line sensor stuff
     bool is_on_line;
@@ -29,13 +32,13 @@ typedef struct {
     float yaw_offset;
     float yaw;
     float orientation;
-    // buttons
-    uint8_t buttons_mask;
     // leds
     uint32_t desired_colour;
     float desired_threshold; // line sensor threshold
     // dribbler
     float dribbler_dc;
+    // target goal
+    bool target_yellow;
 } current_data_robot_t;
 
 typedef struct {
