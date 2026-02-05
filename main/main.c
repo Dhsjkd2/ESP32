@@ -161,7 +161,6 @@ static void main_task(void* pParameters){
                 xSemaphoreGive(xUartMutex);
                 //heap_caps_check_integrity_all(true);
             }
-            move_motors();
             
         }
         */
@@ -177,7 +176,10 @@ static void main_task(void* pParameters){
                     current_robot.target_yellow = !current_robot.target_yellow;
                     RD_UNLOCK
                     break;
-                case BUTTON_3:
+                case START_STOP:
+                    RD_LOCK
+                    current_robot.running = !current_robot.running;
+                    RD_UNLOCK
                     break;
                 case BUTTON_4:
                     break;
@@ -187,6 +189,7 @@ static void main_task(void* pParameters){
                     break;
             }
         }
+        move_motors();
         // reset wdt
         esp_task_wdt_reset();
         if(!robot_timer.running){
