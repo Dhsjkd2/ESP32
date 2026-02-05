@@ -94,8 +94,13 @@ static void main_task(void* pParameters){
             if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS)) && xSemaphoreTake(xUartMutex, UART_MAX_LOCK_TIME)){
                 // populate camera data struct
                 uint8_t camera_data_buf[CAMERA_BUFFER_SIZE_TX] = {0};
-                Camera_data_packet.goal_yellow = ;
-                Camera_data_packet.goal_blue = ;
+                if(current_robot.target_yellow){
+                    Camera_data_packet.goal_yellow = true;
+                    Camera_data_packet.goal_blue = false;
+                }else{
+                    Camera_data_packet.goal_yellow = false;
+                    Camera_data_packet.goal_blue = true;
+                }
                 Camera_data_packet.line_dir = current_robot.line_dir;
                 Camera_data_packet.line_dist = current_robot.line_dist;
                 Camera_data_packet.yaw = current_robot.yaw;
@@ -167,7 +172,10 @@ static void main_task(void* pParameters){
                     bno055_convert_float_euler_h_deg(&yaw_offset);
                     ESP_LOGI("YAW_RST", "Reset yaw offset to %f", yaw_offset);
                     break;
-                case BUTTON_2:
+                case SWITCH_GOALS:
+                    RD_LOCK
+                    current_robot.target_yellow = !current_robot.target_yellow;
+                    RD_UNLOCK
                     break;
                 case BUTTON_3:
                     break;

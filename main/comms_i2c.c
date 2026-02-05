@@ -10,7 +10,7 @@ SemaphoreHandle_t xLineMutex = NULL;
 QueueHandle_t queue;
 
 static button_event_t key_events[3][2] = {
-    {BUTTON_2, YAW_RST},
+    {SWITCH_GOALS, YAW_RST},
     {BUTTON_3, BUTTON_4},
     {BUTTON_5, BUTTON_6},
 };

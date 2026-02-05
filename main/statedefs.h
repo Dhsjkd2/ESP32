@@ -59,7 +59,7 @@ extern _Atomic bool reset_flag;
 #define MAX_CAMERA_CMD_TIMEOUT_MS 500 // 1s for current camera command to expire
 #define RD_LOCK if(xSemaphoreTake(robot_data_semaphore, pdMS_TO_TICKS(MAX_ROBOT_SEM_TIMEOUT_MS))){
 #define RD_UNLOCK xSemaphoreGive(robot_data_semaphore);}else{ESP_LOGE("FSM", "Failed to acquire robot data semaphore. Failed in task: %s. Mutex held by: %s", pcTaskGetName(NULL), pcTaskGetName(xSemaphoreGetMutexHolder(robot_data_semaphore)));}
-#define ROBOT_STRUCT_INIT_DEFAULT {false, false, 0.0f, 0.0f, false, {0, 0}, 0.0f, 0.0f, 0.0f, 0.0f, false, false, false, 0.0f, 0.0f, 0.0f, 0xFF, 0xFFFFFFFF, -1.0f}
+#define ROBOT_STRUCT_INIT_DEFAULT {false, false, 0.0f, 0.0f, false, {0, 0}, 0.0f, 0.0f, 0.0f, 0.0f, false, false, false, 0.0f, 0.0f, 0.0f, 0xFF, 0xFFFFFFFF, -1.0f, true};
 
 void robot_init(void);
 void robot_data_clr(void);
