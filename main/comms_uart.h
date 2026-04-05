@@ -47,6 +47,10 @@
 #define UART_UNLOCK xSemaphoreGive(xUartMutex);}else{ESP_LOGE("UART", "Cannot acquire camera data sem...");}
 
 // message type
+typedef enum {
+    MSG_DATA = 0x1C,
+    MSG_BTNS = 0x1D,
+}message_type_t;
 
 //NEED THE PBs!
 extern SemaphoreHandle_t xUartMutex;

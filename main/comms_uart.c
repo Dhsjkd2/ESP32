@@ -173,16 +173,17 @@ esp_err_t camera_comms_init(void){
     return ret;
 }
 // 
-void camera_write(uint8_t* data, int cnt){
+void camera_write(uint8_t* data, int cnt, message_type_t type){
     if(cnt > 255){
         ESP_LOGE("Camera TX", "Max message size is 255 bytes!");
         return;
     }
-    char header[] = {0xAA, (char) cnt};
+    char ident;
+    char header[] = {0xAA, type, (char) cnt};
     char checksum = crc8f(0x00, cnt, data);
     char end_payload[] = {checksum, 0x0A};
 
-    uart_write_bytes(CAMERA_UART_CHANNEL, header, 2 * sizeof(char));
+    uart_write_bytes(CAMERA_UART_CHANNEL, header, 3 * sizeof(char));
     uart_write_bytes(CAMERA_UART_CHANNEL, (char*) data, cnt);
     uart_write_bytes(CAMERA_UART_CHANNEL, end_payload, 2 * sizeof(char));
 }
