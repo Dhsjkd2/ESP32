@@ -35,6 +35,12 @@ typedef struct _UndercarriageInfo {
     bool target_blue;
 } UndercarriageInfo;
 
+typedef struct _UndercarriageBtns {
+    bool btn1;
+    bool btn2;
+    bool btn3;
+} UndercarriageBtns;
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -43,8 +49,10 @@ extern "C" {
 /* Initializer values for message structs */
 #define UndercarriageCMD_init_default            {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define UndercarriageInfo_init_default           {0, 0, 0, 0, 0}
+#define UndercarriageBtns_init_default           {0, 0, 0}
 #define UndercarriageCMD_init_zero               {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define UndercarriageInfo_init_zero              {0, 0, 0, 0, 0}
+#define UndercarriageBtns_init_zero              {0, 0, 0}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define UndercarriageCMD_desired_colour_tag      1
@@ -63,6 +71,9 @@ extern "C" {
 #define UndercarriageInfo_yaw_tag                3
 #define UndercarriageInfo_target_yellow_tag      4
 #define UndercarriageInfo_target_blue_tag        5
+#define UndercarriageBtns_btn1_tag               1
+#define UndercarriageBtns_btn2_tag               2
+#define UndercarriageBtns_btn3_tag               3
 
 /* Struct field encoding specification for nanopb */
 #define UndercarriageCMD_FIELDLIST(X, a) \
@@ -89,15 +100,25 @@ X(a, STATIC,   SINGULAR, BOOL,     target_blue,       5)
 #define UndercarriageInfo_CALLBACK NULL
 #define UndercarriageInfo_DEFAULT NULL
 
+#define UndercarriageBtns_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, BOOL,     btn1,              1) \
+X(a, STATIC,   SINGULAR, BOOL,     btn2,              2) \
+X(a, STATIC,   SINGULAR, BOOL,     btn3,              3)
+#define UndercarriageBtns_CALLBACK NULL
+#define UndercarriageBtns_DEFAULT NULL
+
 extern const pb_msgdesc_t UndercarriageCMD_msg;
 extern const pb_msgdesc_t UndercarriageInfo_msg;
+extern const pb_msgdesc_t UndercarriageBtns_msg;
 
 /* Defines for backwards compatibility with code written before nanopb-0.4.0 */
 #define UndercarriageCMD_fields &UndercarriageCMD_msg
 #define UndercarriageInfo_fields &UndercarriageInfo_msg
+#define UndercarriageBtns_fields &UndercarriageBtns_msg
 
 /* Maximum encoded size of messages (where known) */
 #define CAMERA_DATA_PB_H_MAX_SIZE                UndercarriageCMD_size
+#define UndercarriageBtns_size                   6
 #define UndercarriageCMD_size                    56
 #define UndercarriageInfo_size                   19
 

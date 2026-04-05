@@ -147,7 +147,7 @@ void readTCA(){
 
             button_event_t current_event = key_events[key % 10][key / 10];
             ESP_LOGI("Buttons", "Detected event: %d", current_event);
-            send_btn_event(current_event);
+            //send_btn_event(current_event);
 
         }
         
@@ -156,13 +156,13 @@ void readTCA(){
     uint8_t gpio_stat = 0;
     master_read(&TCA_handle, TCA8418_ADDR, TCA8418_REG_GPIO_DAT_STAT_3, &gpio_stat, 1);
 
-    if(!(gpio_stat & (1 << (17 % 8)))){
+    if((gpio_stat & (1 << (17 % 8)))){
         // Obstacle detected in back sensor
-        //ESP_LOGI("TCA", "Obstacle detected in back!");
+        ESP_LOGI("TCA", "Obstacle detected in back!");
     }
-    if(!(gpio_stat & (1 << (16 % 8)))){
+    if((gpio_stat & (1 << (16 % 8)))){
         // Obstacle detected in front sensor
-        //ESP_LOGI("TCA", "Obstacle detected in front!");
+        ESP_LOGI("TCA", "Obstacle detected in front!");
     }
 }
 
@@ -355,10 +355,10 @@ QueueHandle_t I2C_comms_init(){
     };
     ret += i2c_master_bus_add_device(master_bus_handle, &devices_config_handle, &RP2040_handle);
     // Create the button event queue, max 6 elements
-    queue = xQueueCreate(6, sizeof(button_event_t));
+    //queue = xQueueCreate(6, sizeof(button_event_t));
     // create the FreeRTOS task
     const char * NameTask = "I2C Main";
-    xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 3, NULL);
+    //xTaskCreate(xMainI2CTask, NameTask, 4100, (void*) &current_robot, configMAX_PRIORITIES - 3, NULL);
     if(ret != ESP_OK){
         ESP_LOGE("I2C Master", "Comms init failed");
     }else{

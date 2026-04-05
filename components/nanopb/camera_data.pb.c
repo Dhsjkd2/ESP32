@@ -12,4 +12,7 @@ PB_BIND(UndercarriageCMD, UndercarriageCMD, AUTO)
 PB_BIND(UndercarriageInfo, UndercarriageInfo, AUTO)
 
 
+PB_BIND(UndercarriageBtns, UndercarriageBtns, AUTO)
+
+
 

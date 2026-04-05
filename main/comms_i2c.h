@@ -66,8 +66,8 @@ typedef struct {
 
 typedef enum {
     YAW_RST,
-    BUTTON_2,
-    BUTTON_3,
+    SWITCH_GOALS,
+    START_STOP,
     BUTTON_4,
     BUTTON_5,
     BUTTON_6
