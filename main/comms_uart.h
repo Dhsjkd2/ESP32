@@ -60,7 +60,7 @@ extern UndercarriageInfo Camera_data_packet;
 
 
 esp_err_t camera_comms_init(void); // set the comm pins + config the driver
-void camera_write(uint8_t* data, int cnt);
+void camera_write(uint8_t* data, int cnt, message_type_t type); // write data to the camera, with a header and crc
 void camera_read(uint8_t* data_buff, size_t size);
 // wrapper camera functions
 
