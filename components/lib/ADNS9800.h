@@ -59,6 +59,7 @@
 #define ADNS9800_SPI_CLOCK_HZ    2000000 // 2 MHz
 #define ADNS9800_SPI_QUEUE_SIZE 7
 #define ADNS9800_SPI_MAX_TRANSFER_SIZE   128
+#define ADNS9800_CPI_MAX 8200
 
 // Funky macros
 #define ADNS_COMS_START gpio_set_level(ADNS9800_PIN_CS, 0);
@@ -68,6 +69,9 @@
 typedef struct {
     int delta_x;
     int delta_y;
+    int vel_x;
+    int vel_y;
+    int64_t t;
     int dist; // Euclidian distance moved from origin
 } mouse_movement_t;
 
