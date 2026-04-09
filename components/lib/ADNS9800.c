@@ -239,16 +239,25 @@ static void adns_write_reg(uint8_t reg_addr, uint8_t tx_data, uint8_t* rx_buffer
     t.length = (len + 1) * 8; // in bits
     t.tx_buffer = &payload;
     t.rx_buffer = rx_buffer;
+
+    if (tx_data == NULL){
+        uint8_t reduced_payload = reg_addr;
+        t.length = 8;
+        t.tx_buffer = &reduced_payload;
+        t.rx_buffer = rx_buffer;
+    }
     ADNS_COMS_START
     ret = spi_device_polling_transmit(adns9800_spi, &t);
+    ets_delay_us(20);
     ADNS_COMS_END
+    ets_delay_us(100);
 }
 
 static uint8_t adns_read_reg(uint8_t reg_addr){
     spi_transaction_t t;
     esp_err_t ret;
     memset(&t, 0, sizeof(t));
-    uint8_t payload = reg_addr | 0x80; // Set MSB for read operation
+    uint8_t payload = reg_addr & 0x7f; // Set MSB for read operation
     uint8_t rx = 0;
     t.length = 8;
     t.tx_buffer = &payload;
@@ -312,60 +321,35 @@ void adns9800_init(mouse_movement_t* pMouseData){
     ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus_settings, SPI_DMA_CH_AUTO));
     ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &adns_dev_settings, &adns9800_spi));
 
+    // Start and stop 
+    ADNS_COMS_START
+    ADNS_COMS_END
     // Init sensor, upload firmware
-
+    
     // Write 0x5a to Power_Up_Reset register
-    uint8_t start = {REG_Power_Up_Reset, 0x5a};
-    spi_transaction_t init = {
-        .length = 16,
-        .tx_buffer = &start,
-        .rx_buffer = NULL,
-    };
-    spi_device_transmit(adns9800_spi, &pwr_on);
+    adns_write_reg(REG_Power_Up_Reset, 0x5a, NULL, 1);
     // Wait 50ms to boot
     vTaskDelay(pdMS_TO_TICKS(50));
     // Read registers from 0x02 to 0x06 (clear them)
-    uint8_t addr_init_1 = 0x02;
-    uint8_t addr_init_2 = 0x03;
-    uint8_t addr_init_3 = 0x04;
-    uint8_t addr_init_4 = 0x05;
-    uint8_t addr_init_5 = 0x06;
-    t.length = 8;
-    t.tx_buffer = &addr_init_1;
-    spi_device_transmit(adns9800_spi, &t);
-    t.tx_buffer = &addr_init_2;
-    spi_device_transmit(adns9800_spi, &t);
-    t.tx_buffer = &addr_init_3;
-    spi_device_transmit(adns9800_spi, &t);
-    t.tx_buffer = &addr_init_4;
-    spi_device_transmit(adns9800_spi, &t);
-    t.tx_buffer = &addr_init_5;
-    spi_device_transmit(adns9800_spi, &t);
+    adns_read_reg(REG_Motion);
+    adns_read_reg(REG_Delta_X_L);
+    adns_read_reg(REG_Delta_X_H);
+    adns_read_reg(REG_Delta_Y_L);
+    adns_read_reg(REG_Delta_Y_H);
     // Write 0x02 to Configuration_IV register (3Kb SROM mode)
-    uint8_t config_iv = {REG_Configuration_IV, 0x02};
-    t.length = 16;
-    t.tx_buffer = &config_iv;
-    spi_device_transmit(adns9800_spi, &config_iv);
+    adns_write_reg(REG_Configuration_IV, 0x02, NULL, 1);
     // Write 0x1d to SROM_Enable register
-    uint8_t srom_enable = {REG_SROM_Enable, 0x1d};
-    t.tx_buffer = &srom_enable;
-    spi_device_transmit(adns9800_spi, &srom_enable);
+    adns_write_reg(REG_SROM_Enable, 0x1d, NULL, 1);
     // Wait 10ms (1 frame)
     vTaskDelay(pdMS_TO_TICKS(10));
     // Write 0x18 to SROM_Enable register to download
-    srom_enable[1] = 0x18;
-    t.tx_buffer = &srom_enable;
-    spi_device_transmit(adns9800_spi, &srom_enable);
+    adns_write_reg(REG_SROM_Enable, 0x18, NULL, 1);
 
     // Send all bytes of the firmware
     spi_transaction_t data = {
         .length = 8,
     };
-
-    t.lenghth = 8;
-    uint8_t srom_burst = {REG_SROM_Load_Burst | 0x80};
-    ADNS_COMS_START
-    spi_device_transmit(adns9800_spi, &srom_burst);
+    adns_write_reg(REG_SROM_Load_Burst | 0x80, NULL, NULL, 1);
     ets_delay_us(15);
 
     unsigned char c;
@@ -379,37 +363,19 @@ void adns9800_init(mouse_movement_t* pMouseData){
     // End comms
 
     // Enable laser
-    uint8_t laser_ctrl = 0x00;
-    uint8_t laser_ctrl_addr = REG_LASER_CTRL0;
-    t.length = 8;
-    t.tx_buffer = &laser_ctrl_addr;
-    t.rx_buffer = &laser_ctrl;
-    spi_device_transmit(adns9800_spi, &t);
+    uint8_t laser_ctrl = adns_read_reg(REG_LASER_CTRL0);
     laser_ctrl &= 0xf0;
-    uint8_t laser_init = {REG_LASER_CTRL0, laser_ctrl};
-    t.length = 16;
-    t.rx_buffer = NULL;
-    t.tx_buffer = &laser_init;
-    spi_device_transmit(adns9800_spi, &laser_init);
+    adns_write_reg(REG_LASER_CTRL0, laser_ctrl, NULL, 1);
     // Extra configs
 
     // Disable Snap_Angle mode
     
     // Configure CPI to max (0x29 to register 0x0f)
-    uint8_t cpi_config = {REG_Configuration_I, 0x29};
-    t.length = 16;
-    t.rx_buffer = NULL;
-    t.tx_buffer = &cpi_config;
-    spi_device_transmit(adns9800_spi, &cpi_config);
+    adns_write_reg(REG_Configuration_I, 0x29, NULL, 1);
     // 	(Maybe) Program custom framerate?
 
     // Read SROM_ID to verify the firmware is legit (If it is not 0x00, it means the firmware is being used)
-    uint8_t SROM_ID = 0x00;
-    uint_t SROM_ver_addr = REG_SROM_ID;
-    t.length = 8;
-    t.rx_buffer = &SROM_ID;
-    t.tx_buffer = &SROM_ver_addr;
-    spi_device_transmit(adns9800_spi, &t);
+    uint8_t SROM_ID = adns_read_reg(REG_SROM_ID);
     if(SROM_ID != 0x00){
         ESP_LOGI(TAG, "Firmware upload successful, SROM ID: %02x", SROM_ID);
     } else {
@@ -425,6 +391,6 @@ void adns9800_init(mouse_movement_t* pMouseData){
     xTaskCreate(adns9800_task, "Mouse task", 2048, pMouseData, 5, NULL);
 }
 
-void adns9800_reset(){
-    
+void adns9800_shdwn(){
+    adns_write_reg(REG_Shutdown, 0xb6, NULL, 1);
 }
