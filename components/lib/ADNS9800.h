@@ -60,6 +60,10 @@
 #define ADNS9800_SPI_QUEUE_SIZE 7
 #define ADNS9800_SPI_MAX_TRANSFER_SIZE   128
 
+// Funky macros
+#define ADNS_COMS_START gpio_set_level(ADNS9800_PIN_CS, 0);
+#define ADNS_COMS_END gpio_set_level(ADNS9800_PIN_CS, 1);
+
 // Typedef to store overview of mouse movement
 typedef struct {
     int delta_x;
