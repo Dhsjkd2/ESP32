@@ -222,52 +222,95 @@ static SemaphoreHandle_t adns9800_data_semaphore = NULL;
 
 // create helper functions to unpack the data from the ADNS9800 and process it
 
-static void spi_send_data(uint8_t reg_addr, uint8_t* data_inx, size_t len){
+static int twos_complement(int x){
+    if(x & 0x80){
+        x = -1 * ((x ^ 0xFF) + 1);
+    }
+    return x;
+}
+
+static int dist_euclid(int x, int y){
+    return sqrt(x*x + y*y);
+}
+
+
+
+static void adns_write_reg(uint8_t reg_addr, uint8_t tx_data, uint8_t* rx_buffer, size_t len){
     spi_transaction_t t;
     esp_err_t ret;
     memset(&t, 0, sizeof(t));
+    uint8_t payload[2] = {reg_addr | 0x7f, tx_data};
     t.length = (len + 1) * 8; // in bits
-    if((len + 1) * 8 <= 32){
-        t.flags |= SPI_TRANS_USE_TXDATA;
+    t.tx_buffer = &payload;
+    t.rx_buffer = rx_buffer;
+
+    if (tx_data == NULL){
+        uint8_t reduced_payload = reg_addr;
+        t.length = 8;
+        t.tx_buffer = &reduced_payload;
+        t.rx_buffer = rx_buffer;
     }
-    t.tx_buffer = data_inx;
-    gpio_set_level(ADNS9800_PIN_CS, 0); // Lower CS
-    ret = spi_device_polling_transmit(adns9800_spi, &t);
-    gpio_set_level(ADNS9800_PIN_CS, 1); // Raise CS
-    assert(ret == ESP_OK);
+    ADNS_COMS_START
+    ret = spi_device_transmit(adns9800_spi, &t);
+    ets_delay_us(20);
+    ADNS_COMS_END
+    ets_delay_us(100);
 }
 
-static void spi_read_data(){
-    
-}
+static uint8_t adns_read_reg(uint8_t reg_addr){
+    spi_transaction_t t;
+    esp_err_t ret;
+    memset(&t, 0, sizeof(t));
+    uint8_t payload = reg_addr & 0x7f; // Set MSB for read operation
+    uint8_t rx = 0;
+    t.length = 8;
+    t.tx_buffer = &payload;
+    t.rx_buffer = &rx;
+    ADNS_COMS_START
+    ret = spi_device_transmit(adns9800_spi, &t);
+    ets_delay_us(1);
+    ADNS_COMS_END
+    ets_delay_us(19);
+    return rx;
+}   
 
-static void inline adns9800_read_burst(){
-    // Lower CS
-
-    // Write 0x50 to Motion_Burst register
-
-    // Wait for 1 frame 15us
-
-    // Read 14 bytes (Bytes 2 - 5 -> dX and dY motion)
-
-    // Write any value to 0x02 to clear residual motion 
-}
 
 static void adns9800_task(void *arg){
     mouse_movement_t* pMouseData = (mouse_movement_t*)arg;
     for(;;){
-        // read burst data
-
-        // discard all data except X and Y movement data
-
-        // combine lower and upper bytes
-
-        // calculate the displacement in mm (considering CPI and convert to mm)
-
-        // update the mouse data structure (use semaphore to protect access)
-
-        // delay (can be tweaked to measure how much has changed)
-
+        if(adns_read_reg(REG_motion) & (1<<7) == 0){
+            // no motion, skip
+            continue;
+        }
+        if(xSemaphoreTake(adns9800_data_semaphore, portMAX_DELAY)){
+            ADNS_COMS_START
+            uint8_t burst_buf[14] = {0};
+            // Write 0x50 to Motion_Burst register
+            adns_write_reg(REG_Motion_Burst, 0x50, &burst_buf, 15);
+            // Write any value to 0x02 to clear residual motion 
+            adns_write_reg(REG_Motion, 0x00, NULL, 1);
+            ADNS_COMS_END
+            // discard all data except X and Y movement data
+            int16_t delta_x_full = twos_complement((burst_buf[3] << 8) | burst_buf[2]); 
+            int16_t delta_y_full = twos_complement((burst_buf[5] << 8) | burst_buf[4]);
+            // calculate the displacement in mm (considering CPI and convert to mm)
+            float delta_x_mm = (float)delta_x_full / ADNS9800_CPI_MAX * 25.4f / 1000.0f;
+            float delta_y_mm = (float)delta_y_full / ADNS9800_CPI_MAX * 25.4f / 1000.0f;
+            // calculate the average velocity in the x and y directions
+            int64_t time = esp_timer_get_time();
+            int d_x = (delta_x_mm - pMouseData->delta_x) / time;
+            int d_y = (delta_y_mm - pMouseData->delta_y) / time;
+            // update the mouse data structure
+            pMouseData->delta_x = pMouseData->delta_x + delta_x_mm; // The mouse stores the mm distance, not the raw values
+            pMouseData->delta_y = pMouseData->delta_y + delta_y_mm;
+            pMouseData->dist = dist_euclid(pMouseData->delta_x, pMouseData->delta_y);
+            pMouseData->vel_x = d_x;
+            pMouseData->vel_y = d_y;
+            pMouseData->t = time;
+            xSemaphoreGive(adns9800_data_semaphore);
+        } else {
+            ESP_LOGW(TAG, "Failed to take semaphore, skipping this cycle");
+        }
     }
 }
 
@@ -285,59 +328,73 @@ void adns9800_init(mouse_movement_t* pMouseData){
     };
     spi_device_interface_config_t adns_dev_settings = {
         .clock_speed_hz = ADNS9800_SPI_CLOCK_HZ,
-        .mode = 3, // Uses SPI mode 3
         .spics_io_num = ADNS9800_PIN_CS,
         .queue_size = ADNS9800_SPI_QUEUE_SIZE,
         .command_bits = 8,
         .address_bits = 8,
     };
     ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus_settings, SPI_DMA_CH_AUTO));
-    ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &adns_dev_settings, NULL));
+    ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &adns_dev_settings, &adns9800_spi));
 
+    // Start and stop 
+    ADNS_COMS_START
+    ADNS_COMS_END
     // Init sensor, upload firmware
-
+    
     // Write 0x5a to Power_Up_Reset register
-
+    adns_write_reg(REG_Power_Up_Reset, 0x5a, NULL, 1);
     // Wait 50ms to boot
-
+    vTaskDelay(pdMS_TO_TICKS(50));
     // Read registers from 0x02 to 0x06 (clear them)
-
+    adns_read_reg(REG_Motion);
+    adns_read_reg(REG_Delta_X_L);
+    adns_read_reg(REG_Delta_X_H);
+    adns_read_reg(REG_Delta_Y_L);
+    adns_read_reg(REG_Delta_Y_H);
     // Write 0x02 to Configuration_IV register (3Kb SROM mode)
-
+    adns_write_reg(REG_Configuration_IV, 0x02, NULL, 1);
     // Write 0x1d to SROM_Enable register
-
+    adns_write_reg(REG_SROM_Enable, 0x1d, NULL, 1);
     // Wait 10ms (1 frame)
-
+    vTaskDelay(pdMS_TO_TICKS(10));
     // Write 0x18 to SROM_Enable register to download
-
+    adns_write_reg(REG_SROM_Enable, 0x18, NULL, 1);
 
     // Send all bytes of the firmware
     spi_transaction_t data = {
         .length = 8,
     };
+    adns_write_reg(REG_SROM_Load_Burst | 0x80, NULL, NULL, 1);
+    ets_delay_us(15);
 
     unsigned char c;
     for(int i = 1; i < firmware_length; i++){
         c = (unsigned char)firmware_data[i];
-        //spi_device_transmit(adns9800_spi, );
-        
-        // Wait 15us
+        data.tx_buffer = &c;
+        spi_device_transmit(adns9800_spi, &data);
+        ets_delay_us(15); // Wait 15us between each byte (1 frame)
     }
-
+    ADNS_COMS_END
     // End comms
 
     // Enable laser
-
+    uint8_t laser_ctrl = adns_read_reg(REG_LASER_CTRL0);
+    laser_ctrl &= 0xf0;
+    adns_write_reg(REG_LASER_CTRL0, laser_ctrl, NULL, 1);
     // Extra configs
 
     // Disable Snap_Angle mode
-    
+    adns_write_reg(REG_Snap_Angle, 0x80, NULL, 1);
     // Configure CPI to max (0x29 to register 0x0f)
-    
-    // 	(Maybe) Program custom framerate?
-
+    adns_write_reg(REG_Configuration_I, 0x29, NULL, 1);
     // Read SROM_ID to verify the firmware is legit (If it is not 0x00, it means the firmware is being used)
-
+    uint8_t SROM_ID = adns_read_reg(REG_SROM_ID);
+    if(SROM_ID != 0x00){
+        ESP_LOGI(TAG, "Firmware upload successful, SROM ID: %02x", SROM_ID);
+    } else {
+        ESP_LOGE(TAG, "Firmware upload failed, SROM ID: %02x", SROM_ID);
+    }
+    
     // Initialise data semaphore
     if(adns9800_data_semaphore == NULL){
         adns9800_data_semaphore = xSemaphoreCreateMutex();
@@ -347,6 +404,6 @@ void adns9800_init(mouse_movement_t* pMouseData){
     xTaskCreate(adns9800_task, "Mouse task", 2048, pMouseData, 5, NULL);
 }
 
-void adns9800_reset(){
-    
+void adns9800_shdwn(){
+    adns_write_reg(REG_Shutdown, 0xb6, NULL, 1);
 }
