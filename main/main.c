@@ -104,6 +104,8 @@ static void main_task(void* pParameters){
                 Camera_data_packet.line_dir = current_robot.line_dir;
                 Camera_data_packet.line_dist = current_robot.line_dist;
                 Camera_data_packet.yaw = current_robot.yaw;
+                Camera_data_packet.ball_front = current_robot.ball_front;
+                Camera_data_packet.ball_back = current_robot.ball_back;
                 pb_ostream_t camera_data_stream = pb_ostream_from_buffer(camera_data_buf, CAMERA_BUFFER_SIZE_TX);
                 if(!pb_encode(&camera_data_stream, UndercarriageInfo_fields, &Camera_data_packet)){
                     //ESP_LOGE("Main", "Cannot encode data...");

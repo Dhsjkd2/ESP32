@@ -33,6 +33,8 @@ typedef struct _UndercarriageInfo {
     float yaw;
     bool target_yellow;
     bool target_blue;
+    bool ball_front;
+    bool ball_back;
 } UndercarriageInfo;
 
 typedef struct _UndercarriageBtns {
@@ -48,10 +50,10 @@ extern "C" {
 
 /* Initializer values for message structs */
 #define UndercarriageCMD_init_default            {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
-#define UndercarriageInfo_init_default           {0, 0, 0, 0, 0}
+#define UndercarriageInfo_init_default           {0, 0, 0, 0, 0, 0, 0}
 #define UndercarriageBtns_init_default           {0, 0, 0}
 #define UndercarriageCMD_init_zero               {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
-#define UndercarriageInfo_init_zero              {0, 0, 0, 0, 0}
+#define UndercarriageInfo_init_zero              {0, 0, 0, 0, 0, 0, 0}
 #define UndercarriageBtns_init_zero              {0, 0, 0}
 
 /* Field tags (for use in manual encoding/decoding) */
@@ -71,6 +73,8 @@ extern "C" {
 #define UndercarriageInfo_yaw_tag                3
 #define UndercarriageInfo_target_yellow_tag      4
 #define UndercarriageInfo_target_blue_tag        5
+#define UndercarriageInfo_ball_front_tag         6
+#define UndercarriageInfo_ball_back_tag          7
 #define UndercarriageBtns_btn1_tag               1
 #define UndercarriageBtns_btn2_tag               2
 #define UndercarriageBtns_btn3_tag               3
@@ -96,7 +100,9 @@ X(a, STATIC,   SINGULAR, FLOAT,    line_dir,          1) \
 X(a, STATIC,   SINGULAR, FLOAT,    line_dist,         2) \
 X(a, STATIC,   SINGULAR, FLOAT,    yaw,               3) \
 X(a, STATIC,   SINGULAR, BOOL,     target_yellow,     4) \
-X(a, STATIC,   SINGULAR, BOOL,     target_blue,       5)
+X(a, STATIC,   SINGULAR, BOOL,     target_blue,       5) \
+X(a, STATIC,   SINGULAR, BOOL,     ball_front,        6) \
+X(a, STATIC,   SINGULAR, BOOL,     ball_back,         7)
 #define UndercarriageInfo_CALLBACK NULL
 #define UndercarriageInfo_DEFAULT NULL
 
@@ -120,7 +126,7 @@ extern const pb_msgdesc_t UndercarriageBtns_msg;
 #define CAMERA_DATA_PB_H_MAX_SIZE                UndercarriageCMD_size
 #define UndercarriageBtns_size                   6
 #define UndercarriageCMD_size                    56
-#define UndercarriageInfo_size                   19
+#define UndercarriageInfo_size                   23
 
 #ifdef __cplusplus
 } /* extern "C" */
