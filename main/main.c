@@ -166,6 +166,7 @@ static void main_task(void* pParameters){
             
         }
         */
+        busy_wait:
         button_event_t current_event;
         if(xQueueReceive(btn_event_queue, &current_event, 0)){
             switch(current_event){
@@ -179,9 +180,12 @@ static void main_task(void* pParameters){
                     RD_UNLOCK
                     break;
                 case START_STOP:
+                    bool current = false;
                     RD_LOCK
                     current_robot.running = !current_robot.running;
+                    current = current_robot.running;
                     RD_UNLOCK
+                    if(!current) goto busy_wait;
                     break;
                 case BUTTON_4:
                     break;
