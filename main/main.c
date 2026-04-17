@@ -187,7 +187,7 @@ static void main_task(void* pParameters){
                     current_robot.running = !current_robot.running;
                     current = current_robot.running;
                     RD_UNLOCK
-                    if(!current) mtr_lock = true;
+                    if(!current) mtr_lock = true else if(current) mtr_lock = false;
                     break;
                 case BUTTON_4:
                     break;
