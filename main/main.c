@@ -65,6 +65,9 @@ static void main_task(void* pParameters){
     struct bno055_t config_settings = {0};
     init_bno055(&config_settings);
     // determine initial offset
+
+    // start stop motors
+    bool mtr_lock = false;
     
     bno055_convert_float_euler_h_deg(&yaw_offset);
     //ESP_LOGI(TAG, "Yaw offset: %f", yaw_offset);
@@ -166,7 +169,6 @@ static void main_task(void* pParameters){
             
         }
         */
-        busy_wait:
         button_event_t current_event;
         if(xQueueReceive(btn_event_queue, &current_event, 0)){
             switch(current_event){
@@ -185,7 +187,7 @@ static void main_task(void* pParameters){
                     current_robot.running = !current_robot.running;
                     current = current_robot.running;
                     RD_UNLOCK
-                    if(!current) goto busy_wait;
+                    if(!current) mtr_lock = true;
                     break;
                 case BUTTON_4:
                     break;
@@ -195,6 +197,7 @@ static void main_task(void* pParameters){
                     break;
             }
         }
+        if(mtr_lock) MOTORS_OFF
         move_motors();
         // reset wdt
         esp_task_wdt_reset();
